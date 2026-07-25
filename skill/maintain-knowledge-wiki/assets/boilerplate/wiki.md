@@ -41,6 +41,7 @@ sources/                 # unveränderliche Rohquellen
 wiki/                    # Knowledge Bundle
   index.md               # Inhaltskatalog
   log.md                 # chronologisches Änderungsprotokoll
+  .source-manifest.json  # Verarbeitungszustand der Rohquellen
   <gruppe>/
     index.md              # optionaler lokaler Katalog
     <konzept>.md
@@ -63,6 +64,52 @@ nicht zum Dateisystem.
 - Bei widersprüchlichen Quellen werden beide Positionen mit Provenienz und
   zeitlichem Kontext dokumentiert. Der Widerspruch darf nicht stillschweigend
   aufgelöst werden.
+
+### 2.4 Quellenmanifest
+
+`wiki/.source-manifest.json` hält fest, welche Dateien aus `sources/` bereits
+mit welchem Inhalt verarbeitet wurden. Das Manifest wird mit dem Wiki in Git
+versioniert, damit alle Beteiligten denselben Verarbeitungsstand verwenden.
+Es ist Betriebsmetadatum und keine OKF-Konzeptseite; es wird nicht in
+`index.md` aufgenommen.
+
+Für jede Quelldatei speichert das Manifest mindestens:
+
+- den Pfad relativ zu `sources/`,
+- den aktuellen SHA-256-Inhaltshash,
+- Dateigröße und `mtime_ns` als schnellen Vorfilter,
+- den Status `pending`, `processed` oder `missing`,
+- bei verarbeiteten Dateien `processed_sha256`, `processed_at` und
+  `processor_version`.
+
+Der SHA-256-Hash entscheidet, ob sich der Inhalt geändert hat. Größe und
+Änderungszeit dürfen nur verwendet werden, um eine unnötige erneute
+Hash-Berechnung zu vermeiden. Stimmen sie mit dem Manifest überein, darf der
+gespeicherte Hash wiederverwendet werden. Weichen sie ab, MUSS der Inhalt neu
+gehasht werden. Ein regelmäßiger oder ausdrücklich verlangter vollständiger
+Scan MUSS alle Hashes unabhängig von den Metadaten neu berechnen können.
+
+Statusbedeutung:
+
+- `pending` — neu, inhaltlich geändert oder unter einem neuen Pfad entdeckt;
+  die Quelle muss noch in das Wiki integriert werden.
+- `processed` — der aktuelle Hash entspricht `processed_sha256`; genau dieser
+  Inhalt wurde erfolgreich integriert.
+- `missing` — die zuvor bekannte Quelldatei ist nicht mehr vorhanden. Daraus
+  dürfen Wiki-Inhalte nicht automatisch gelöscht werden.
+
+Eine Quelle darf erst nach vollständig erfolgreichem Ingest auf `processed`
+gesetzt werden. Schlägt die Verarbeitung fehl oder ist sie nur teilweise
+abgeschlossen, bleibt sie `pending`. Änderungen an Zeitstempel oder Dateigröße
+ohne Inhaltsänderung lösen keinen erneuten Ingest aus. Bei Umbenennungen soll
+der frühere Pfad festgehalten werden, damit Provenienz und Links gezielt
+angepasst werden können.
+
+Ändert sich die Ingest-Logik wesentlich, wird `processor_version` erhöht.
+Unveränderte Quellen mit einer älteren Prozessorversion werden nicht
+automatisch erneut verarbeitet; der Agent meldet sie bei einer entsprechenden
+Migration und verarbeitet sie nur nach Auftrag oder wenn die neue Logik dies
+zwingend erfordert.
 
 ## 3. Format: Open Knowledge Format 0.2
 
@@ -392,9 +439,11 @@ Vor jeder Wiki-Aufgabe:
 
 1. Diese Datei lesen.
 2. Bundle-Pfad und Quellenpfad aus dem Projektbestand ermitteln.
-3. Root-`index.md` und die jüngsten relevanten Einträge aus `log.md` lesen.
-4. Relevante Seiten über Index, Links und Textsuche finden.
-5. Den vorhandenen Wissensstand und seine Provenienz prüfen, bevor Dateien
+3. Den Quellenbestand gegen `wiki/.source-manifest.json` scannen, wenn die
+   Aufgabe neue oder geänderte Quellen betreffen kann.
+4. Root-`index.md` und die jüngsten relevanten Einträge aus `log.md` lesen.
+5. Relevante Seiten über Index, Links und Textsuche finden.
+6. Den vorhandenen Wissensstand und seine Provenienz prüfen, bevor Dateien
    geändert oder Antworten formuliert werden.
 
 Der Index ist ein Einstieg, keine vollständige Wahrheitsquelle. Bei wichtigen
@@ -404,30 +453,40 @@ Fragen werden die Konzeptseiten und, soweit nötig, die Originalquellen gelesen.
 
 Beim Aufnehmen einer Quelle:
 
-1. Sicherstellen, welche Quelldatei oder URL beauftragt wurde. Lokale
-   Rohquellen nicht verändern.
-2. Die Quelle vollständig lesen. Bei eingebetteten Bildern, Tabellen oder
+1. Das Quellenmanifest aktualisieren und die Einträge mit Status `pending`
+   sowie `missing` ermitteln. Bei einem normalen Sammel-Ingest nur
+   `pending`-Quellen verarbeiten; bereits `processed` markierte Dateien nicht
+   erneut lesen.
+2. Sicherstellen, welche Quelldatei oder URL beauftragt wurde. Lokale
+   Rohquellen nicht verändern. Ein gezielter Benutzerauftrag für eine konkrete
+   Quelle hat Vorrang vor der automatischen Auswahl.
+3. Jede zu verarbeitende Quelle vollständig lesen. Bei eingebetteten Bildern,
+   Tabellen oder
    Anhängen prüfen, ob sie für das Verständnis relevant sind, und sie bei
    verfügbaren Werkzeugen gesondert auswerten.
-3. Kernaussagen, Entitäten, Begriffe, Beziehungen, Datenpunkte, zeitlichen
+4. Kernaussagen, Entitäten, Begriffe, Beziehungen, Datenpunkte, zeitlichen
    Kontext, Unsicherheiten und Widersprüche identifizieren.
-4. Bestehende Wiki-Seiten ermitteln, die betroffen sind. Nicht vorschnell für
+5. Bestehende Wiki-Seiten ermitteln, die betroffen sind. Nicht vorschnell für
    jede Erwähnung eine neue Seite erzeugen.
-5. Bei sinnvoller Granularität eine Quellenzusammenfassung oder neue
+6. Bei sinnvoller Granularität eine Quellenzusammenfassung oder neue
    Konzeptseite erstellen.
-6. Betroffene bestehende Seiten aktualisieren: neue Belege integrieren,
+7. Betroffene bestehende Seiten aktualisieren: neue Belege integrieren,
    Aussagen präzisieren, Querverweise ergänzen, überholte Aussagen korrigieren
    oder Widersprüche dokumentieren.
-7. `sources`, `generated`, Status und gegebenenfalls `stale_after` korrekt
+8. `sources`, `generated`, Status und gegebenenfalls `stale_after` korrekt
    pflegen. Einzelne wichtige Aussagen zuordnen.
-8. Alle betroffenen `index.md`-Dateien aktualisieren.
-9. Einen kompakten `Ingest`-Eintrag in `log.md` ergänzen.
-10. Frontmatter, interne Links, Indexabdeckung und Konsistenz der geänderten
+9. Alle betroffenen `index.md`-Dateien aktualisieren.
+10. Einen kompakten `Ingest`-Eintrag in `log.md` ergänzen.
+11. Frontmatter, interne Links, Indexabdeckung und Konsistenz der geänderten
     Seiten prüfen.
+12. Erst nach erfolgreichem Abschluss den aktuellen Hash der betreffenden
+    Quelle mit Zeitpunkt und Prozessorversion als `processed` bestätigen.
 
 Eine Quelle darf viele bestehende Seiten verändern. Der Ingest ist erst
 abgeschlossen, wenn die Information in den Wissensgraphen integriert ist;
-eine isolierte Zusammenfassung allein genügt normalerweise nicht.
+eine isolierte Zusammenfassung allein genügt normalerweise nicht. Mehrere
+Quellen dürfen gemeinsam bestätigt werden, aber nur wenn jede einzelne
+vollständig integriert wurde.
 
 ### 8.3 Fragen an das Wiki
 
@@ -512,6 +571,11 @@ Eine Wiki-Prüfung untersucht mindestens:
 - doppelte oder zu stark überlappende Seiten,
 - inkonsistente Titel, Tags, Typen und Dateinamen,
 - ungültig gewordene Verifikationshinweise,
+- fehlendes oder ungültiges `wiki/.source-manifest.json`,
+- `pending`-Quellen, die noch nicht integriert wurden,
+- `missing`-Quellen, deren Auswirkungen noch nicht geprüft wurden,
+- als `processed` markierte Einträge, bei denen aktueller und verarbeiteter
+  Hash voneinander abweichen,
 - Wissenslücken, die eine neue Quelle oder Untersuchung rechtfertigen.
 
 Rein mechanische, eindeutig sichere Fehler dürfen im Rahmen eines beauftragten
@@ -608,11 +672,14 @@ Produzenten sollen diese Qualitätsmängel trotzdem vermeiden oder melden.
 Nach jeder schreibenden Wiki-Aufgabe prüft der Agent mindestens:
 
 - syntaktisch gültiges YAML und Markdown,
+- ein syntaktisch und strukturell gültiges Quellenmanifest,
 - vorhandenes `type` auf jeder geänderten Konzeptseite,
 - korrekte Pfade aller neu angelegten oder geänderten internen Links,
 - Übereinstimmung von Fußnotenlabels und `sources[].id`,
 - Aktualität der betroffenen Indizes,
 - einen passenden Eintrag im Root-Log,
+- korrekten `processed`-Status ausschließlich für vollständig integrierte
+  Quellen,
 - einen plausiblen Diff ohne unbeabsichtigte Änderungen an Rohquellen.
 
 ## 12. Entscheidungsprinzipien

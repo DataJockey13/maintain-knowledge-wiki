@@ -4,13 +4,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from pathlib import Path
+from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 RESERVED = {"index.md", "log.md"}
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TYPE_RE = re.compile(r"^type:\s*(.+?)\s*$", re.MULTILINE)
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+SOURCE_STATUSES = {"pending", "processed", "missing"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -42,6 +46,90 @@ def local_link_target(bundle: Path, source: Path, raw_target: str) -> Path | Non
     return source.parent / path_text
 
 
+def lint_source_manifest(
+    bundle: Path, errors: list[str], warnings: list[str]
+) -> None:
+    manifest_path = bundle / ".source-manifest.json"
+    if not manifest_path.exists():
+        warnings.append("Root .source-manifest.json is missing")
+        return
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        errors.append(f".source-manifest.json: invalid JSON: {error}")
+        return
+
+    if not isinstance(manifest, dict):
+        errors.append(".source-manifest.json: root value must be an object")
+        return
+    if manifest.get("version") != 1:
+        errors.append(".source-manifest.json: version must be 1")
+    if manifest.get("hash_algorithm") != "sha256":
+        errors.append(".source-manifest.json: hash_algorithm must be sha256")
+
+    files = manifest.get("files")
+    if not isinstance(files, dict):
+        errors.append(".source-manifest.json: files must be an object")
+        return
+
+    version_path = Path(__file__).resolve().parent.parent / "VERSION"
+    version = version_path.read_text(encoding="utf-8").strip()
+    expected_processor = f"maintain-knowledge-wiki/{version}"
+
+    for relative, entry in files.items():
+        path = PurePosixPath(relative)
+        if not relative or path.is_absolute() or ".." in path.parts:
+            errors.append(f".source-manifest.json: unsafe source path {relative!r}")
+            continue
+        if not isinstance(entry, dict):
+            errors.append(f".source-manifest.json: entry must be an object: {relative}")
+            continue
+
+        status = entry.get("status")
+        if status not in SOURCE_STATUSES:
+            errors.append(
+                f".source-manifest.json: invalid status for {relative}: {status!r}"
+            )
+        digest = entry.get("sha256")
+        if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+            errors.append(f".source-manifest.json: invalid sha256 for {relative}")
+        if not isinstance(entry.get("size"), int) or entry["size"] < 0:
+            errors.append(f".source-manifest.json: invalid size for {relative}")
+        if (
+            not isinstance(entry.get("mtime_ns"), str)
+            or not entry["mtime_ns"].isdigit()
+        ):
+            errors.append(f".source-manifest.json: invalid mtime_ns for {relative}")
+
+        processed_digest = entry.get("processed_sha256")
+        if processed_digest is not None and (
+            not isinstance(processed_digest, str)
+            or not SHA256_RE.fullmatch(processed_digest)
+        ):
+            errors.append(
+                f".source-manifest.json: invalid processed_sha256 for {relative}"
+            )
+        if status == "processed":
+            if processed_digest != digest:
+                errors.append(
+                    f".source-manifest.json: processed hash mismatch for {relative}"
+                )
+            if not entry.get("processed_at") or not entry.get("processor_version"):
+                errors.append(
+                    f".source-manifest.json: processed metadata missing for {relative}"
+                )
+            elif entry.get("processor_version") != expected_processor:
+                warnings.append(
+                    f"Source processed with another workflow version: {relative} "
+                    f"({entry.get('processor_version')})"
+                )
+        elif status == "pending":
+            warnings.append(f"Source pending ingestion: {relative}")
+        elif status == "missing":
+            warnings.append(f"Source missing: {relative}")
+
+
 def main() -> int:
     bundle = parse_args().bundle.expanduser().resolve()
     errors: list[str] = []
@@ -56,6 +144,8 @@ def main() -> int:
         warnings.append("Root index.md is missing")
     if not (bundle / "log.md").exists():
         warnings.append("Root log.md is missing")
+
+    lint_source_manifest(bundle, errors, warnings)
 
     for path in markdown_files:
         relative = path.relative_to(bundle)
