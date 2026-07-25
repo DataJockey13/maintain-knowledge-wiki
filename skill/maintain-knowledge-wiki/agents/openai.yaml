@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maintain Knowledge Wiki"
+  short_description: "Build and maintain an agent-managed wiki"
+  default_prompt: "Use $maintain-knowledge-wiki to initialize or maintain this project knowledge wiki."
