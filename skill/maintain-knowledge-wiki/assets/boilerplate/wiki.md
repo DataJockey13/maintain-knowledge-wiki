@@ -2,8 +2,9 @@
 
 ## 1. Zweck und Grundidee
 
-Das Wiki ist eine persistente, von Agenten gepflegte Wissensschicht zwischen
-den unveränderten Rohquellen und dem Benutzer. Es ist kein bloßer Suchindex:
+Das Wiki ist eine persistente, von Agenten gepflegte Abstraktions- und
+Wissensschicht zwischen den detaillierten Quellen und dem Benutzer. Es ist
+kein bloßer Dateikatalog:
 Neue Informationen werden in den vorhandenen Wissensbestand integriert,
 verlinkt, mit bestehenden Aussagen abgeglichen und bei Bedarf zu einer
 weiterentwickelten Synthese verdichtet.
@@ -25,8 +26,11 @@ Das Wiki MUSS:
 
 ### 2.1 Drei Schichten
 
-1. **Rohquellen** sind die kuratierten Ausgangsdokumente. Der Agent liest sie,
-   verändert, verschiebt oder löscht sie aber nicht.
+1. **Quellen** enthalten den höchsten verfügbaren Detailgrad. Gewöhnliche
+   Rohquellen werden inhaltlich nicht verändert. Sie dürfen nur bei einer
+   ausdrücklich beauftragten Quellenbereinigung und nach vollständigem
+   Redundanznachweis gelöscht werden. Entscheidungsquellen unter
+   `sources/decisions/` werden vom Agenten angelegt, geändert oder gelöscht.
 2. **Wiki** enthält die vom Agenten erzeugten und gepflegten Markdown-Seiten.
    Der Agent darf diese Schicht im Rahmen der aktuellen Aufgabe bearbeiten.
 3. **Anweisungen** bestehen aus `AGENTS.md` und dieser Datei. Änderungen daran
@@ -37,7 +41,9 @@ Das Wiki MUSS:
 Sofern das Zielprojekt keine andere Struktur vorgibt, gelten:
 
 ```text
-sources/                 # unveränderliche Rohquellen
+sources/                 # detaillierte Quellen
+  decisions/             # vom Agenten verwaltete Entscheidungsquellen
+    log.md                # knappes Entscheidungsprotokoll
 wiki/                    # Knowledge Bundle
   index.md               # Inhaltskatalog
   log.md                 # chronologisches Änderungsprotokoll
@@ -54,7 +60,17 @@ nicht zum Dateisystem.
 
 ### 2.3 Schreibregeln
 
-- Rohquellen sind unveränderlich.
+- Inhalte gewöhnlicher Rohquellen sind unveränderlich. Eine gewöhnliche Quelle
+  darf nur im Bereinigungsablauf aus Abschnitt 8.5 gelöscht werden.
+- Unter `sources/decisions/` darf der Agent Entscheidungsquellen anlegen,
+  ändern und löschen. Die Struktur richtet sich nach dem Projektkontext und
+  bleibt so klein wie sinnvoll.
+- Jede neue, geänderte oder zurückgenommene Entscheidung wird zusätzlich in
+  `sources/decisions/log.md` als knapper Stichpunkt im Stil einer Commit-Message
+  unter einer ISO-Datumsüberschrift protokolliert: eine einzeilige
+  Handlungszusammenfassung im Imperativ ohne abschließenden Punkt, zum Beispiel
+  `SQLite durch PostgreSQL ersetzen`. Dieses Log bleibt abgesehen von
+  sachlichen Korrekturen append-only und wird nicht gelöscht.
 - Wiki-Seiten sind vom Agenten verwaltet; manuelle Änderungen des Benutzers
   werden dennoch als absichtlich behandelt und nicht ohne Grund überschrieben.
 - Eine Änderung MUSS den gesamten betroffenen Wissenszusammenhang
@@ -78,7 +94,7 @@ Für jede Quelldatei speichert das Manifest mindestens:
 - den Pfad relativ zu `sources/`,
 - den aktuellen SHA-256-Inhaltshash,
 - Dateigröße und `mtime_ns` als schnellen Vorfilter,
-- den Status `pending`, `processed` oder `missing`,
+- den Status `pending`, `processed`, `missing` oder `removed`,
 - bei verarbeiteten Dateien `processed_sha256`, `processed_at` und
   `processor_version`.
 
@@ -97,13 +113,30 @@ Statusbedeutung:
   Inhalt wurde erfolgreich integriert.
 - `missing` — die zuvor bekannte Quelldatei ist nicht mehr vorhanden. Daraus
   dürfen Wiki-Inhalte nicht automatisch gelöscht werden.
+- `removed` — eine absichtlich gelöschte Quelle, deren Auswirkungen bereits
+  vollständig im Wiki verarbeitet wurden. Der Eintrag bewahrt Hash,
+  Löschzeitpunkt, Grund und gegebenenfalls ersetzende Quellen. Taucht die
+  Quelle erneut auf, wird sie wieder `pending`.
 
 Eine Quelle darf erst nach vollständig erfolgreichem Ingest auf `processed`
 gesetzt werden. Schlägt die Verarbeitung fehl oder ist sie nur teilweise
 abgeschlossen, bleibt sie `pending`. Änderungen an Zeitstempel oder Dateigröße
 ohne Inhaltsänderung lösen keinen erneuten Ingest aus. Bei Umbenennungen soll
 der frühere Pfad festgehalten werden, damit Provenienz und Links gezielt
-angepasst werden können.
+angepasst werden können. Eine fehlende Quelle darf erst nach der entsprechenden
+Wiki-Aktualisierung als `removed` bestätigt werden. Bei gewöhnlichen Quellen
+setzt dies eine ausdrücklich beauftragte Bereinigung und einen vollständigen
+Redundanznachweis voraus; andernfalls bleiben sie `missing`.
+
+Nach der vollständigen Verarbeitung einer absichtlich gelöschten
+Entscheidungsquelle wird sie bestätigt mit:
+
+```bash
+python3 <skill-directory>/scripts/source_manifest.py \
+  mark-removed <project-root> <pfad-relativ-zu-sources> \
+  --reason "<Begründung>" \
+  --replacement <verbleibender-pfad>
+```
 
 Ändert sich die Ingest-Logik wesentlich, wird `processor_version` erhöht.
 Unveränderte Quellen mit einer älteren Prozessorversion werden nicht
@@ -273,8 +306,10 @@ Die Quellenliste im Frontmatter ist maßgeblich. Eine zusätzliche pauschale
   bundle-relativer Pfad als `sources[].resource` verwendet werden.
 - Externe Materialien können bei Bedarf unter `references/` als eigene
   Konzepte gespiegelt werden. Dies ist eine Konvention, keine Pflicht.
-- Lokale Quellenpfade bleiben auf die unveränderte Quelldatei gerichtet;
-  kopierte Zusammenfassungen gelten nicht als Ersatz für den Ursprung.
+- Lokale Quellenpfade bleiben auf die Quelldatei gerichtet; kopierte
+  Zusammenfassungen gelten nicht als Ersatz für den Ursprung. Änderungen an
+  Entscheidungsquellen werden über Manifest und Entscheidungs-Log
+  nachvollziehbar gehalten.
 
 ## 5. Erzeugung, Verifikation und Vertrauen
 
@@ -457,9 +492,10 @@ Beim Aufnehmen einer Quelle:
    sowie `missing` ermitteln. Bei einem normalen Sammel-Ingest nur
    `pending`-Quellen verarbeiten; bereits `processed` markierte Dateien nicht
    erneut lesen.
-2. Sicherstellen, welche Quelldatei oder URL beauftragt wurde. Lokale
-   Rohquellen nicht verändern. Ein gezielter Benutzerauftrag für eine konkrete
-   Quelle hat Vorrang vor der automatischen Auswahl.
+2. Sicherstellen, welche Quelldatei oder URL beauftragt wurde. Gewöhnliche
+   lokale Rohquellen nicht verändern; Entscheidungsquellen nur gemäß Abschnitt
+   8.4 bearbeiten. Ein gezielter Benutzerauftrag für eine konkrete Quelle hat
+   Vorrang vor der automatischen Auswahl.
 3. Jede zu verarbeitende Quelle vollständig lesen. Bei eingebetteten Bildern,
    Tabellen oder
    Anhängen prüfen, ob sie für das Verständnis relevant sind, und sie bei
@@ -511,9 +547,10 @@ wie bei jeder anderen Änderung pflegen. Bei einer reinen Frage ohne
 ### 8.4 Entscheidungen erfassen und korrigieren
 
 Eine vom Benutzer klar getroffene projektbezogene Entscheidung ist
-persistentes Wissen und MUSS ohne zusätzliche Aufforderung in das Wiki
-aufgenommen werden. Das gilt ebenso, wenn der Benutzer eine vorhandene
-Entscheidung bestätigt, präzisiert, ersetzt oder korrigiert.
+persistentes Wissen und MUSS ohne zusätzliche Aufforderung zuerst unter
+`sources/decisions/` im benötigten Detailgrad festgehalten und anschließend in
+das Wiki integriert werden. Das gilt ebenso, wenn der Benutzer eine vorhandene
+Entscheidung bestätigt, präzisiert, ersetzt, korrigiert oder zurücknimmt.
 
 Nicht in das Wiki gehören Meta-Entscheidungen:
 
@@ -530,32 +567,79 @@ oder Option gekennzeichnet werden.
 
 Beim Erfassen einer Entscheidung:
 
-1. Bestehende Seiten und frühere Entscheidungen zum Thema ermitteln.
-2. Die Entscheidung vorzugsweise dort einarbeiten, wo ihre fachlichen
-   Auswirkungen beschrieben werden. Für eigenständig relevante oder
-   weitreichende Entscheidungen kann eine Seite mit `type: Decision` angelegt
-   werden.
-3. Entscheidung, Geltungsbereich, Datum, bekannten Entscheidungsgrund und
-   Konsequenzen festhalten. Nicht genannte Gründe dürfen nicht erfunden
-   werden.
-4. Betroffene Konzept-, Architektur-, Prozess- oder Übersichtsseiten so
-   aktualisieren, dass sie den nun gültigen Stand wiedergeben.
-5. Provenienz, `generated` und interne Links pflegen sowie Index und Root-Log
-   mit einem `Decision`-Eintrag aktualisieren.
+1. Bestehende Entscheidungsquellen, Wiki-Seiten und frühere Entscheidungen zum
+   Thema ermitteln.
+2. Unter `sources/decisions/` die kleinste passende Struktur verwenden und die
+   betreffende Quelle anlegen, ändern oder löschen. Entscheidung,
+   Geltungsbereich, bekannten Entscheidungsgrund und Konsequenzen im höchsten
+   verfügbaren Detailgrad festhalten; fehlende Angaben nicht erfinden.
+3. In `sources/decisions/log.md` unter dem aktuellen ISO-Datum einen knappen
+   Stichpunkt im Stil einer Commit-Message ergänzen: einzeilig, imperativ und
+   ohne abschließenden Punkt. Das Log protokolliert jede Entscheidung, Änderung
+   und Rücknahme.
+4. Das Quellenmanifest scannen. Neue und geänderte Entscheidungsquellen werden
+   `pending`, gelöschte zunächst `missing`.
+5. Die Entscheidung dort ins Wiki integrieren, wo ihre fachlichen Auswirkungen
+   beschrieben werden. Ein `decisions/`-Ordner oder eine eigene
+   Entscheidungsseite ist nicht vorgeschrieben; `type: Decision` wird nur für
+   eigenständig relevante Entscheidungen verwendet.
+6. Betroffene Konzept-, Architektur-, Prozess- oder Übersichtsseiten auf den
+   gültigen Stand bringen und Provenienz, `generated`, Links und Indizes
+   aktualisieren.
+7. Den Root-Log mit einem `Decision`-Eintrag aktualisieren. Erst danach
+   vorhandene Entscheidungsquellen als `processed` und absichtlich gelöschte
+   Entscheidungsquellen als `removed` bestätigen. Erfassung, Manifestlauf und
+   Wiki-Aktualisierung werden im selben Arbeitsauftrag abgeschlossen.
 
 Eine korrigierte Entscheidung wird nicht als gleichzeitig gültige Alternative
 stehen gelassen:
 
 - Die maßgeblichen Seiten werden auf den neuen gültigen Stand gebracht.
-- Die frühere Entscheidung wird als abgelöst oder korrigiert gekennzeichnet,
-  sofern ihr Verlauf für Begründung, Migration oder Nachvollziehbarkeit
-  relevant ist.
+- Die zugrunde liegende Entscheidungsquelle darf korrigiert oder gelöscht
+  werden. Das Entscheidungs-Log hält die Änderung oder Rücknahme dauerhaft
+  fest.
+- Frühere Wiki-Aussagen werden nur dann als abgelöst oder korrigiert
+  gekennzeichnet, wenn ihr Verlauf für Begründung, Migration oder
+  Nachvollziehbarkeit relevant ist.
 - Bei einer eigenen Entscheidungsseite kann der frühere Eintrag auf
   `status: deprecated` gesetzt und mit dem Nachfolger verlinkt werden.
 - Wurde die frühere Entscheidung lediglich falsch dokumentiert, wird der
   Fehler korrigiert; der Log-Eintrag hält die Korrektur knapp fest.
 
-### 8.5 Lint und Pflege
+### 8.5 Redundante Quellen bereinigen
+
+Gewöhnliche Quellen werden nur auf ausdrücklichen Auftrag bereinigt. Ein
+neueres Datum oder eine höhere Versionsnummer genügt nicht als
+Redundanznachweis.
+
+Für jede Löschkandidatin:
+
+1. Die Kandidatin und alle vorgesehenen Ersatzquellen vollständig lesen,
+   einschließlich relevanter Tabellen, Bilder und Anhänge.
+2. Einzelne Aussagen, Entitäten, Geltungsbereiche, Zeitbezüge, Unsicherheiten,
+   Widersprüche und Provenienz vergleichen.
+3. Nachweisen, dass jede materiell relevante Information der Kandidatin durch
+   mindestens eine verbleibende Quelle abgedeckt ist.
+4. Die Kandidatin behalten, sobald sie einzigartige Informationen,
+   erhaltenswerte unabhängige Bestätigung, einen ungeklärten Widerspruch,
+   benötigten historischen Kontext oder rechtlichen beziehungsweise
+   revisionsbezogenen Wert enthält.
+5. Wiki-Aussagen, Fußnoten und `sources`-Einträge auf die tatsächlich
+   stützenden verbleibenden Quellen umstellen. Eine Ersatzquelle darf nur für
+   Aussagen zitiert werden, die sie selbst belegt.
+6. Erst danach die vollständig redundante Quelle löschen und das Manifest
+   scannen. Der Löschvorgang erscheint zunächst als `missing`.
+7. Im Root-Log einen knappen Eintrag mit Präfix `Source Cleanup` ergänzen und
+   die Löschung mit Begründung und Ersatzpfaden als `removed` bestätigen.
+8. Linter und Diff prüfen. Der Manifest-Tombstone bewahrt den letzten Hash,
+   Löschzeitpunkt, Grund und die ersetzenden Quellen.
+
+Ist die Abdeckung nicht eindeutig, bleibt die Quelle erhalten und die
+ungeklärte Lücke wird gemeldet. Teilweise überholte Quellen werden nicht
+gelöscht, wenn sie weiterhin einzigartige Informationen zu einem anderen
+Gegenstand enthalten.
+
+### 8.6 Lint und Pflege
 
 Eine Wiki-Prüfung untersucht mindestens:
 
@@ -574,6 +658,7 @@ Eine Wiki-Prüfung untersucht mindestens:
 - fehlendes oder ungültiges `wiki/.source-manifest.json`,
 - `pending`-Quellen, die noch nicht integriert wurden,
 - `missing`-Quellen, deren Auswirkungen noch nicht geprüft wurden,
+- `removed`-Einträge ohne Löschgrund oder mit ungültigen Ersatzpfaden,
 - als `processed` markierte Einträge, bei denen aktueller und verarbeiteter
   Hash voneinander abweichen,
 - Wissenslücken, die eine neue Quelle oder Untersuchung rechtfertigen.
@@ -680,7 +765,10 @@ Nach jeder schreibenden Wiki-Aufgabe prüft der Agent mindestens:
 - einen passenden Eintrag im Root-Log,
 - korrekten `processed`-Status ausschließlich für vollständig integrierte
   Quellen,
-- einen plausiblen Diff ohne unbeabsichtigte Änderungen an Rohquellen.
+- einen plausiblen Diff ohne Änderungen am Inhalt gewöhnlicher Rohquellen, mit
+  ausschließlich ausdrücklich autorisierten und nachweislich sicheren
+  Quellenlöschungen sowie mit ausschließlich beabsichtigten Änderungen unter
+  `sources/decisions/`.
 
 ## 12. Entscheidungsprinzipien
 

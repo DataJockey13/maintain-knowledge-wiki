@@ -14,7 +14,7 @@ RESERVED = {"index.md", "log.md"}
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 TYPE_RE = re.compile(r"^type:\s*(.+?)\s*$", re.MULTILINE)
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-SOURCE_STATUSES = {"pending", "processed", "missing"}
+SOURCE_STATUSES = {"pending", "processed", "missing", "removed"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -128,6 +128,68 @@ def lint_source_manifest(
             warnings.append(f"Source pending ingestion: {relative}")
         elif status == "missing":
             warnings.append(f"Source missing: {relative}")
+        elif status == "removed":
+            if not entry.get("removed_at") or not entry.get("processor_version"):
+                errors.append(
+                    f".source-manifest.json: removed metadata missing for {relative}"
+                )
+            if not isinstance(entry.get("removed_reason"), str) or not entry[
+                "removed_reason"
+            ].strip():
+                errors.append(
+                    f".source-manifest.json: removal reason missing for {relative}"
+                )
+            replacements = entry.get("replaced_by", [])
+            if not isinstance(replacements, list) or not all(
+                isinstance(value, str) for value in replacements
+            ):
+                errors.append(
+                    f".source-manifest.json: replaced_by must be a string list for "
+                    f"{relative}"
+                )
+            else:
+                for replacement in replacements:
+                    replacement_path = PurePosixPath(replacement)
+                    if (
+                        not replacement
+                        or replacement_path.is_absolute()
+                        or ".." in replacement_path.parts
+                    ):
+                        errors.append(
+                            f".source-manifest.json: unsafe replacement path "
+                            f"{replacement!r} for {relative}"
+                        )
+                    elif replacement == relative:
+                        errors.append(
+                            f".source-manifest.json: source replaces itself: {relative}"
+                        )
+                    elif replacement not in files:
+                        errors.append(
+                            f".source-manifest.json: unknown replacement "
+                            f"{replacement!r} for {relative}"
+                        )
+                    elif not isinstance(files[replacement], dict):
+                        errors.append(
+                            f".source-manifest.json: invalid replacement entry "
+                            f"{replacement!r} for {relative}"
+                        )
+                    elif files[replacement].get("status") not in {
+                        "processed",
+                        "removed",
+                    }:
+                        errors.append(
+                            f".source-manifest.json: replacement is not retained "
+                            f"or acknowledged "
+                            f"{replacement!r} for {relative}"
+                        )
+            if (
+                entry.get("processor_version")
+                and entry.get("processor_version") != expected_processor
+            ):
+                warnings.append(
+                    f"Source removal processed with another workflow version: "
+                    f"{relative} ({entry.get('processor_version')})"
+                )
 
 
 def main() -> int:

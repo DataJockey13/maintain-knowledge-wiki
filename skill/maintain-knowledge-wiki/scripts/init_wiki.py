@@ -100,6 +100,14 @@ def main() -> int:
         f"Initialized {project_root}: "
         f"{created} created, {overwritten} overwritten, {unchanged} unchanged."
     )
+    print(
+        "\nKurzanleitung:\n"
+        "- Originalquellen unter `sources/` ablegen; Entscheidungen verwaltet "
+        "der Agent unter `sources/decisions/`.\n"
+        "- Codex bitten, Quellen zu integrieren, das Wiki zu befragen oder "
+        "Entscheidungen festzuhalten.\n"
+        "- Der Skill pflegt `wiki/`, Provenienz, Index, Log und Quellenstatus."
+    )
     return 0
 
 

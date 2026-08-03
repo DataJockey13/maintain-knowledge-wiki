@@ -15,7 +15,7 @@ from typing import Any
 MANIFEST_VERSION = 1
 HASH_ALGORITHM = "sha256"
 IGNORED_NAMES = {".DS_Store", ".gitkeep"}
-VALID_STATUSES = {"pending", "processed", "missing"}
+VALID_STATUSES = {"pending", "processed", "missing", "removed"}
 
 
 def utc_now() -> str:
@@ -57,6 +57,29 @@ def parse_args() -> argparse.Namespace:
         help="Override the skill version recorded for this processing run",
     )
     mark.add_argument("--json", action="store_true", help="Emit machine-readable output")
+
+    remove = subparsers.add_parser(
+        "mark-removed",
+        help="Acknowledge a fully integrated source deletion",
+    )
+    remove.add_argument("project_root", nargs="?", type=Path, default=Path("."))
+    remove.add_argument("paths", nargs="+", help="Missing paths relative to sources/")
+    remove.add_argument(
+        "--reason",
+        required=True,
+        help="Why deletion is safe and fully reflected in the wiki",
+    )
+    remove.add_argument(
+        "--replacement",
+        action="append",
+        default=[],
+        help="Retained source path that replaces the deleted source; repeat as needed",
+    )
+    remove.add_argument(
+        "--processor-version",
+        help="Override the skill version recorded for this processing run",
+    )
+    remove.add_argument("--json", action="store_true", help="Emit machine-readable output")
 
     return parser.parse_args()
 
@@ -192,6 +215,7 @@ def scan_sources(project_root: Path, *, full: bool) -> dict[str, Any]:
         "pending": [],
         "processed": [],
         "missing": [],
+        "removed": [],
         "outdated_processor": [],
         "warnings": warnings,
     }
@@ -200,7 +224,11 @@ def scan_sources(project_root: Path, *, full: bool) -> dict[str, Any]:
         old = old_files.get(relative)
         digest, stat = current_hash(path, old, full=full)
         processed_hash = old.get("processed_sha256") if old else None
-        status = "processed" if processed_hash == digest else "pending"
+        status = (
+            "processed"
+            if processed_hash == digest and old.get("status") != "removed"
+            else "pending"
+        )
         entry: dict[str, Any] = {
             "mtime_ns": str(stat.st_mtime_ns),
             "sha256": digest,
@@ -227,6 +255,10 @@ def scan_sources(project_root: Path, *, full: bool) -> dict[str, Any]:
 
     for relative in sorted(missing_paths):
         entry = dict(old_files[relative])
+        if entry.get("status") == "removed":
+            new_files[relative] = entry
+            summary["removed"].append(relative)
+            continue
         if entry.get("status") != "missing":
             entry["missing_since"] = now
         entry["status"] = "missing"
@@ -323,10 +355,80 @@ def mark_processed(
             }
         )
         entry.pop("missing_since", None)
+        entry.pop("removed_at", None)
+        entry.pop("removed_reason", None)
+        entry.pop("replaced_by", None)
 
     write_manifest(manifest_path, manifest)
     return {
         "marked_processed": [relative for relative, _, _ in verified],
+        "processor_version": version,
+    }
+
+
+def mark_removed(
+    project_root: Path,
+    requested_paths: list[str],
+    *,
+    reason: str,
+    replacement_paths: list[str],
+    version_override: str | None,
+) -> dict[str, Any]:
+    source_root, manifest_path = project_paths(project_root)
+    manifest = load_manifest(manifest_path)
+    files: dict[str, dict[str, Any]] = manifest["files"]
+    selected = [normalize_requested_path(path, source_root) for path in requested_paths]
+    replacements = [
+        normalize_requested_path(path, source_root) for path in replacement_paths
+    ]
+    normalized_reason = reason.strip()
+    if not normalized_reason:
+        raise SystemExit("Removal reason must not be empty")
+
+    for relative in selected:
+        path = PurePosixPath(relative)
+        entry = files.get(relative)
+        if entry is None:
+            raise SystemExit(f"Source is not present in the manifest: {relative}")
+        if entry.get("status") != "missing":
+            raise SystemExit(f"Source is not missing: {relative}")
+        if (source_root / path).exists():
+            raise SystemExit(f"Source exists; run scan again: {relative}")
+
+    for relative in replacements:
+        if relative in selected:
+            raise SystemExit(f"Removed source cannot replace itself: {relative}")
+        entry = files.get(relative)
+        if entry is None:
+            raise SystemExit(f"Replacement is not present in the manifest: {relative}")
+        if entry.get("status") != "processed":
+            raise SystemExit(f"Replacement is not processed: {relative}")
+        path = source_root / PurePosixPath(relative)
+        if not path.is_file() or path.is_symlink():
+            raise SystemExit(f"Replacement is missing or not a regular file: {relative}")
+
+    now = utc_now()
+    version = processor_version(version_override)
+    for relative in selected:
+        entry = files[relative]
+        entry.update(
+            {
+                "status": "removed",
+                "removed_at": now,
+                "removed_reason": normalized_reason,
+                "processor_version": version,
+            }
+        )
+        if replacements:
+            entry["replaced_by"] = sorted(set(replacements))
+        else:
+            entry.pop("replaced_by", None)
+
+    write_manifest(manifest_path, manifest)
+    return {
+        "marked_removed": selected,
+        "reason": normalized_reason,
+        "replaced_by": sorted(set(replacements)),
         "processor_version": version,
     }
 
@@ -370,11 +472,19 @@ def main() -> int:
         result = scan_sources(args.project_root, full=args.full)
     elif args.command == "status":
         result = manifest_status(args.project_root)
-    else:
+    elif args.command == "mark-processed":
         result = mark_processed(
             args.project_root,
             args.paths,
             all_pending=args.all_pending,
+            version_override=args.processor_version,
+        )
+    else:
+        result = mark_removed(
+            args.project_root,
+            args.paths,
+            reason=args.reason,
+            replacement_paths=args.replacement,
             version_override=args.processor_version,
         )
     print_result(result, as_json=args.json)

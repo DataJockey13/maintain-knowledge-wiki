@@ -37,7 +37,12 @@ bestehende Entscheidung korrigiert, MUSS der Agent sie ohne zusätzlichen
 Speicherauftrag dauerhaft festhalten:
 
 - Fachliche, technische, organisatorische und sonstige projektbezogene
-  Entscheidungen werden gemäß `wiki.md` in den Wissensbestand integriert.
+  Entscheidungen werden unter `sources/decisions/` im höchsten benötigten
+  Detailgrad verwaltet und gemäß `wiki.md` in den Wissensbestand integriert.
+- Der Agent darf ausschließlich in diesem Quellenbereich Dateien anlegen,
+  ändern oder löschen und protokolliert jede Entscheidung, Änderung oder
+  Rücknahme knapp in `sources/decisions/log.md`. Dieses Log bleibt abgesehen
+  von sachlichen Korrekturen append-only.
 - Entscheidungen über die allgemeine Arbeitsweise des Agenten werden in dieser
   Datei festgehalten.
 - Entscheidungen über Aufbau, Format, Pflege oder Arbeitsabläufe der
@@ -66,6 +71,10 @@ Installationen im Arbeitsergebnis knapp benennen.
 
 - Bestehende Projektdateien und Änderungen des Benutzers bewahren. Nur Dateien
   ändern, die für die aktuelle Aufgabe erforderlich sind.
+- Gewöhnliche Quellen nur im Rahmen einer ausdrücklich beauftragten
+  Quellenbereinigung löschen und nur, wenn ihr vollständiger relevanter
+  Informationsgehalt durch verbleibende Quellen abgedeckt ist. Quelleninhalte
+  nicht umschreiben.
 - Vor Änderungen den relevanten Bestand lesen und vorhandene Konventionen
   fortführen.
 - Quellen und daraus abgeleitetes Wissen klar voneinander trennen.
