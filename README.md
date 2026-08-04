@@ -1,0 +1,123 @@
+# Maintain Knowledge Wiki
+
+Eine portable Boilerplate mit Codex-Skill für persistente, agentengepflegte
+Markdown-Wissensdatenbanken nach Open Knowledge Format (OKF) v0.2.
+
+Der Skill stellt Codex einen wiederholbaren Arbeitsablauf bereit, um
+Projektquellen und Entscheidungen in ein vernetztes Wiki mit nachvollziehbarer
+Provenienz zu überführen. Er kann eine neue Wissensdatenbank initialisieren,
+Quellen einlesen, Entscheidungen festhalten, Fragen anhand des gesammelten
+Wissens beantworten, semantisch redundante Quellen entfernen und das Ergebnis
+prüfen.
+
+Aktuelle Skill-Version: **0.4.0**
+
+## Funktionsumfang
+
+- Wiederverwendbarer Codex-Skill mit deterministischen Skripten zur
+  Initialisierung und Prüfung
+- Projekt-Boilerplate mit Agentenanweisungen, Wiki-Regeln und initialer
+  OKF-Verzeichnisstruktur
+- Quellenverwaltung mit Hashes und expliziten Verarbeitungszuständen
+- Dauerhafte Erfassung von Projektentscheidungen und späteren Korrekturen
+- Konventionen für Provenienz, Verifikation, Lebenszyklus, Indizes und Links
+- Schutz vor unbeabsichtigtem Überschreiben von Projektdateien oder Löschen von
+  Quellen ohne nachgewiesene semantische Abdeckung
+
+## Codex-Skill installieren
+
+Bitte Codex, den Skill aus diesem Repository zu installieren:
+
+```text
+Nutze $skill-installer, um den Skill aus diesem Repository zu installieren:
+https://github.com/DataJockey13/maintain-knowledge-wiki/tree/main/skill/maintain-knowledge-wiki
+```
+
+Der Installer kopiert einen Stand des Skills in das lokale Skill-Verzeichnis
+des aktuellen Benutzers. Die Installation wird nicht automatisch aktualisiert,
+wenn sich dieses Repository ändert. Für eine neuere Version muss die lokale
+Kopie bewusst ersetzt oder neu installiert werden.
+
+Für eine Entwicklungsinstallation, die sich mit `git pull` aktualisieren
+lässt, kann das Repository geklont und der Skill in das benutzerspezifische
+Verzeichnis eingebunden werden:
+
+```bash
+git clone https://github.com/DataJockey13/maintain-knowledge-wiki.git
+mkdir -p "$HOME/.agents/skills"
+ln -s "$PWD/maintain-knowledge-wiki/skill/maintain-knowledge-wiki" \
+  "$HOME/.agents/skills/maintain-knowledge-wiki"
+```
+
+Codex erkennt neue und lokal geänderte Skills normalerweise automatisch. Falls
+der Skill nicht erscheint, sollte Codex neu gestartet werden.
+
+## Verwendung
+
+Der Skill kann in Codex ausdrücklich aufgerufen werden:
+
+```text
+Nutze $maintain-knowledge-wiki, um in diesem Projekt eine Wissensdatenbank zu initialisieren.
+```
+
+Nach der Initialisierung werden die Ausgangsmaterialien unter `sources/`
+abgelegt und anschließend von Codex eingelesen. Weitere Beispielaufträge:
+
+```text
+Nutze $maintain-knowledge-wiki, um alle ausstehenden Quellen einzulesen.
+Nutze $maintain-knowledge-wiki, um diese Projektentscheidung festzuhalten.
+Nutze $maintain-knowledge-wiki, um diese Frage anhand des Wikis zu beantworten.
+Nutze $maintain-knowledge-wiki, um das Wiki zu prüfen und zu pflegen.
+```
+
+Das initialisierte Zielprojekt enthält:
+
+```text
+AGENTS.md
+wiki.md
+sources/
+  decisions/
+wiki/
+  .source-manifest.json
+  index.md
+  log.md
+```
+
+Die Initialisierung bewahrt vorhandene Projektdateien und verweigert das
+Überschreiben abweichender Inhalte, sofern eine Ersetzung nicht ausdrücklich
+angefordert wurde.
+
+## Repository-Struktur
+
+```text
+boilerplate/                    Kanonische Vorlage für das Zielprojekt
+references/                     Produktidee und OKF-v0.2-Spezifikation
+skill/maintain-knowledge-wiki/  Installierbarer Codex-Skill
+```
+
+`boilerplate/` ist die kanonische Vorlage. Die synchronisierte Kopie unter
+`skill/maintain-knowledge-wiki/assets/boilerplate/` macht den installierten
+Skill eigenständig nutzbar.
+
+Dieses Repository entwickelt die Boilerplate und den Skill. Es ist selbst
+keine aktive Wissensdatenbank.
+
+## Entwicklung und Prüfung
+
+Bei Änderungen an Boilerplate oder Skill:
+
+1. Die kanonische Boilerplate und das verpackte Skill-Asset bytegleich halten.
+2. Das Frontmatter von `SKILL.md` und `agents/openai.yaml` validieren.
+3. Die Python-Skripte kompilieren und in einem temporären Zielprojekt testen.
+4. Initialisierung, Quellenmanifest und Wiki-Prüfung ausführen.
+5. Den abschließenden Git-Diff auf unbeabsichtigte oder generierte Dateien
+   prüfen.
+
+Die projektspezifischen Beitrags- und Synchronisationsregeln stehen in
+[`AGENTS.md`](AGENTS.md).
+
+## Lizenz
+
+Es wurde noch keine Lizenz hinzugefügt. Bis eine Lizenz ausgewählt wurde,
+bleibt das Repository urheberrechtlich geschützt und gewährt keine allgemeinen
+Nutzungsrechte.
