@@ -19,7 +19,8 @@ Aktuelle Skill-Version: **0.4.0**
 - Projekt-Boilerplate mit Agentenanweisungen, Wiki-Regeln und initialer
   OKF-Verzeichnisstruktur
 - Quellenverwaltung mit Hashes und expliziten Verarbeitungszuständen
-- Dauerhafte Erfassung von Projektentscheidungen und späteren Korrekturen
+- Automatische, dauerhafte Erfassung von Projektentscheidungen und späteren
+  Korrekturen ohne zusätzlichen Speicherauftrag
 - Konventionen für Provenienz, Verifikation, Lebenszyklus, Indizes und Links
 - Schutz vor unbeabsichtigtem Überschreiben von Projektdateien oder Löschen von
   Quellen ohne nachgewiesene semantische Abdeckung
@@ -59,6 +60,12 @@ Der Skill kann in Codex ausdrücklich aufgerufen werden:
 ```text
 Nutze $maintain-knowledge-wiki, um in diesem Projekt eine Wissensdatenbank zu initialisieren.
 ```
+
+Sobald die Wissensdatenbank eingerichtet ist, hält der Agent klar getroffene
+oder korrigierte Projektentscheidungen automatisch dauerhaft fest. Der
+Benutzer muss dafür keinen zusätzlichen Auftrag zum Speichern oder
+Protokollieren geben. Fragen, Vorschläge, hypothetische Varianten und noch
+offene Optionen gelten dagegen nicht als beschlossene Entscheidungen.
 
 Nach der Initialisierung werden die Ausgangsmaterialien unter `sources/`
 abgelegt und anschließend von Codex eingelesen. Weitere Beispielaufträge:
@@ -118,6 +125,6 @@ Die projektspezifischen Beitrags- und Synchronisationsregeln stehen in
 
 ## Lizenz
 
-Es wurde noch keine Lizenz hinzugefügt. Bis eine Lizenz ausgewählt wurde,
-bleibt das Repository urheberrechtlich geschützt und gewährt keine allgemeinen
-Nutzungsrechte.
+Dieses Projekt steht unter der [MIT-Lizenz](LICENSE). Der Skill darf verwendet,
+kopiert, verändert und weitergegeben werden, sofern der Copyright- und
+Lizenzhinweis erhalten bleibt.
