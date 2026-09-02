@@ -10,7 +10,7 @@ Quellen einlesen, Entscheidungen festhalten, Fragen anhand des gesammelten
 Wissens beantworten, semantisch redundante Quellen entfernen und das Ergebnis
 prüfen.
 
-Aktuelle Skill-Version: **0.4.0**
+Aktuelle Skill-Version: **0.4.1**
 
 ## Funktionsumfang
 
@@ -52,6 +52,15 @@ ln -s "$PWD/maintain-knowledge-wiki/skill/maintain-knowledge-wiki" \
 
 Codex erkennt neue und lokal geänderte Skills normalerweise automatisch. Falls
 der Skill nicht erscheint, sollte Codex neu gestartet werden.
+
+## Hermes-Skill installieren
+
+Mit Hermes Agent v0.20.6 lässt sich der Skill direkt aus dem GitHub-Unterpfad
+installieren:
+
+```bash
+hermes skills install DataJockey13/maintain-knowledge-wiki/skill/maintain-knowledge-wiki
+```
 
 ## Verwendung
 

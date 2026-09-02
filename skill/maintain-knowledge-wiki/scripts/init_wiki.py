@@ -15,6 +15,8 @@ INITIALIZED_LOG_RE = re.compile(
     r"## \d{4}-\d{2}-\d{2}\n\n"
     r"\* \*\*Initialization\*\*: Wissensdatenbank nach OKF v0\.2 initialisiert\.\n?"
 )
+MANIFEST_RELATIVE_PATH = Path("wiki/.source-manifest.json")
+REQUIRED_DIRECTORIES = (Path("sources"), Path("sources/decisions"))
 
 
 def parse_args() -> argparse.Namespace:
@@ -30,8 +32,18 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def template_files(template_root: Path) -> list[Path]:
-    return sorted(path for path in template_root.rglob("*") if path.is_file())
+def template_files(template_root: Path) -> list[tuple[Path, Path]]:
+    files = sorted(
+        (path, path.relative_to(template_root))
+        for path in template_root.rglob("*")
+        if path.is_file()
+    )
+    if not any(relative == MANIFEST_RELATIVE_PATH for _, relative in files):
+        fallback = template_root.parent / "source-manifest.json"
+        if not fallback.is_file():
+            raise SystemExit(f"Source manifest template not found: {fallback}")
+        files.append((fallback, MANIFEST_RELATIVE_PATH))
+    return sorted(files, key=lambda item: item[1])
 
 
 def matches_template_or_initialized_log(
@@ -55,8 +67,7 @@ def main() -> int:
 
     files = template_files(template_root)
     conflicts = []
-    for source in files:
-        relative = source.relative_to(template_root)
+    for source, relative in files:
         target = project_root / relative
         if target.exists() and not matches_template_or_initialized_log(
             source, target, relative
@@ -73,8 +84,7 @@ def main() -> int:
     created = 0
     unchanged = 0
     overwritten = 0
-    for source in files:
-        relative = source.relative_to(template_root)
+    for source, relative in files:
         target = project_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists() and matches_template_or_initialized_log(
@@ -86,6 +96,9 @@ def main() -> int:
         shutil.copy2(source, target)
         overwritten += int(existed)
         created += int(not existed)
+
+    for relative in REQUIRED_DIRECTORIES:
+        (project_root / relative).mkdir(parents=True, exist_ok=True)
 
     log_path = project_root / "wiki" / "log.md"
     if log_path.exists() and log_path.read_text(encoding="utf-8").strip() == "# Wiki Update Log":

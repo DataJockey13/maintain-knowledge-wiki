@@ -30,9 +30,9 @@ If no local wiki policy exists, initialize one with:
 python3 <skill-directory>/scripts/init_wiki.py <project-root>
 ```
 
-The initializer copies the files from `assets/boilerplate/` and refuses to
-overwrite differing files unless the user explicitly requests replacement and
-`--force` is supplied.
+The initializer copies every file from the project template bundled with the
+skill and refuses to overwrite differing files unless the user explicitly
+requests replacement and `--force` is supplied.
 
 After successful initialization, show the initializer's concise quick-start
 guidance so the user knows where sources belong and which wiki tasks to request.

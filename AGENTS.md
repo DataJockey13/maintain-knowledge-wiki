@@ -69,6 +69,9 @@ Skill-Workflows müssen konsistent mitgeführt werden.
 - `boilerplate/` ist die kanonische Quelle für die Projektvorlagen.
 - Nach einer Änderung an `boilerplate/` die Kopie unter
   `skill/maintain-knowledge-wiki/assets/boilerplate/` synchronisieren.
+- Die nicht versteckte Hermes-Fallbackdatei
+  `skill/maintain-knowledge-wiki/assets/source-manifest.json` bytegleich mit
+  `boilerplate/wiki/.source-manifest.json` halten.
 - Nach einer Änderung am Repository-Skill die installierte Kopie unter
   `~/.codex/skills/maintain-knowledge-wiki/` synchronisieren, sofern sie lokal
   vorhanden ist.
