@@ -1,6 +1,6 @@
 ---
 name: maintain-knowledge-wiki
-description: Initialize, operate, and improve a persistent agent-managed Markdown knowledge wiki using OKF v0.2. Use when Codex needs to create a project wiki, ingest or semantically prune sources, integrate or correct a project decision, answer from the wiki, store a durable synthesis, maintain indexes and provenance, lint wiki health, or update the project's agent/wiki operating rules. Trigger for German or English requests about Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung, Entscheidungsdokumentation, knowledge bases, source cleanup, or wiki maintenance.
+description: Initialize, operate, and improve a persistent agent-managed Markdown knowledge wiki using OKF v0.2. Use when Codex needs to create a project wiki, ingest or semantically prune sources, integrate or correct a project decision, answer from the wiki, store a durable synthesis, or maintain indexes, provenance, and wiki health. Trigger for German or English requests about Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung, Entscheidungsdokumentation, knowledge bases, source cleanup, or wiki maintenance.
 ---
 
 # Maintain Knowledge Wiki
@@ -12,23 +12,32 @@ of treating the wiki as a collection of isolated summaries.
 
 Workflow version: read `VERSION`.
 
-## Discover the project policy
+## Discover the project policy read-only
 
-1. Locate the project root and the applicable `AGENTS.md`.
-2. Locate `wiki.md`, the source directory, and the wiki bundle.
-3. Read the applicable `AGENTS.md` and `wiki.md` completely before any wiki
-   operation.
+1. Locate the project root, applicable project-instruction files such as
+   `AGENTS.md` or `CLAUDE.md`, `wiki.md`, the source directory, and the wiki
+   bundle.
+2. Read the applicable project-instruction files and `wiki.md` completely as
+   read-only context before any wiki operation, then follow them for the
+   current task.
+3. This discovery step never authorizes creating, editing, replacing, moving,
+   or deleting an agent configuration, project-instruction file, or comparable
+   persistent control file. Keep them read-only during ordinary wiki work.
 4. Treat local project instructions as authoritative. Use this skill to supply
-   missing workflow guidance, not to overwrite deliberate local variations.
+   missing workflow guidance for the current task, not to overwrite deliberate
+   local variations.
 5. Preserve user changes and immutable source files outside
    `sources/decisions/`. Delete an ordinary source only during an explicitly
    authorized source-cleanup task after proving it is semantically redundant.
 
-If no local wiki policy exists, initialize one with:
+If no local wiki policy exists and the user explicitly requests wiki
+initialization, initialize one with:
 
 ```bash
 python3 <skill-directory>/scripts/init_wiki.py <project-root>
 ```
+
+For other task types, do not create a persistent policy file implicitly.
 
 During initialization, the script checks the project's `AGENTS.md` and
 `CLAUDE.md`, including `.claude/CLAUDE.md`. It appends a short instruction to
@@ -66,8 +75,9 @@ to the instruction file.
   decision without requiring a separate save request.
 - **Maintain or lint**: Check structure, metadata, links, index coverage,
   freshness, contradictions, duplicates, orphans, and verification state.
-- **Change operating rules**: Route general agent behavior to `AGENTS.md` and
-  wiki-specific structure or workflow to `wiki.md`.
+- **User-requested policy edit**: Outside the wiki reference installed during
+  setup, edit a persistent control file only when the user names the exact file
+  and concrete change.
 
 ## Capture decisions
 
@@ -78,9 +88,11 @@ Route a decision as follows:
 
 - Put domain, product, architecture, technical, organizational, and other
   project decisions into the wiki.
-- Put general agent-working rules into `AGENTS.md`.
-- Put wiki structure, format, ingestion, query, maintenance, and lifecycle
-  rules into `wiki.md`.
+- Do not automatically persist decisions about agent behavior, wiki policy, or
+  other operating rules. Existing `AGENTS.md`, `CLAUDE.md`, `wiki.md`, and
+  comparable persistent control files remain read-only unless the user
+  explicitly requests the exact file and concrete change.
+- Do not infer a control-file edit from a domain or project decision.
 
 For a project decision:
 
@@ -249,3 +261,9 @@ After a wiki-changing task:
    `sources/decisions/` represents an intended decision update.
 6. Inspect the diff for unintended edits.
 7. Report the durable outcome and any unresolved conflict or gap.
+
+For initialization, verify that the agent instructions gained at most one wiki
+reference per file, or that the bundled `AGENTS.md` was installed when no
+project instruction file existed. With `--skip-agent-config`, verify that the
+project instructions are untouched. For other policy edits, verify that the
+changes match the exact file and change requested by the user.

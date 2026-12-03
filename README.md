@@ -15,14 +15,16 @@ Die Skill-Version steht in [`VERSION`](skill/maintain-knowledge-wiki/VERSION).
 
 - Wiederverwendbarer Agent-Skill mit deterministischen Skripten zur
   Initialisierung und Prüfung
-- Projekt-Boilerplate mit Agentenanweisungen, Wiki-Regeln und initialer
-  OKF-Verzeichnisstruktur
+- Projekt-Boilerplate mit Agentenanweisungen, Wiki-Regeln und
+  initialer OKF-Verzeichnisstruktur
 - Quellenverwaltung mit Hashes und expliziten Verarbeitungszuständen
 - Automatische, dauerhafte Erfassung von Projektentscheidungen und späteren
   Korrekturen ohne zusätzlichen Speicherauftrag
 - Konventionen für Provenienz, Verifikation, Lebenszyklus, Indizes und Links
 - Schutz vor unbeabsichtigtem Überschreiben von Projektdateien oder Löschen von
   Quellen ohne nachgewiesene semantische Abdeckung
+- Schreibschutz für Agentenkonfigurationen und vergleichbare persistente
+  Steuerdateien bei gewöhnlicher Wiki-Arbeit
 
 ## Skill installieren
 
@@ -135,6 +137,20 @@ Gibt es keine dieser Projektanweisungen, installiert der Skill die mitgelieferte
 `AGENTS.md`. Mit `--skip-agent-config` lässt er das Anlegen und Ergänzen von
 Projektanweisungen aus. `--force` erlaubt nur das Überschreiben abweichender
 Wiki-Boilerplate-Dateien.
+
+## Sicherheitsmodell seit 0.5.0
+
+Projektanweisungen und `wiki.md` werden vollständig gelesen und für die
+aktuelle Aufgabe befolgt, bleiben während gewöhnlicher Wiki-Arbeit aber
+schreibgeschützt. Fachliche Projektentscheidungen werden weiterhin automatisch
+unter `sources/decisions/` dokumentiert und ins Wiki integriert. Daraus wird
+keine Änderung an `AGENTS.md`, `CLAUDE.md`, anderen Agentenkonfigurationen oder
+vergleichbaren persistenten Steuerdateien abgeleitet. Für Änderungen außerhalb
+der Initialisierung ist ein ausdrücklicher Benutzerauftrag nötig, der die genaue
+Datei und konkrete Änderung benennt.
+
+Zur beauftragten Initialisierung gehört der kurze Wiki-Hinweis in vorhandenen
+Projektanweisungen oder das Anlegen der mitgelieferten `AGENTS.md`.
 
 ## Repository-Struktur
 

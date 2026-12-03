@@ -43,26 +43,29 @@ Ausgangsidee oder Formatspezifikation ändern möchte. Projektentscheidungen
 werden stattdessen in den jeweils maßgeblichen Boilerplate-, Skill- oder
 Projektanweisungen umgesetzt.
 
-## Entscheidungen zur Agentenarbeitsweise
+## Änderungen an persistenten Steuerdateien
 
-Wenn der Benutzer eine klare Entscheidung über die Arbeitsweise des Agenten in
-diesem Repository trifft oder eine solche Entscheidung korrigiert, MUSS der
-Agent diese Datei ohne zusätzlichen Speicherauftrag aktualisieren.
+Agentenkonfigurationen und vergleichbare persistente Steuerdateien sind bei
+gewöhnlichen Arbeiten an diesem Repository schreibgeschützt. Dazu gehören
+insbesondere `AGENTS.md`, `CLAUDE.md`, andere Agentenkonfigurationen und die
+Wiki-Regeldatei `wiki.md`.
 
-Dabei gilt:
+Eine solche Datei darf nur bearbeitet werden, wenn der Benutzer genau die
+betroffene Datei und die konkrete Regeländerung ausdrücklich beauftragt hat.
+Ein Auftrag zur Entwicklung oder Pflege von Skill, Boilerplate oder Wiki ist
+für sich allein keine Erlaubnis, persistentes Agentenverhalten zu verändern.
+Aus fachlichen Projektentscheidungen darf keine Änderung einer
+Agentenkonfiguration oder Wiki-Regeldatei abgeleitet werden.
 
-- Nur verbindlich formulierte Entscheidungen erfassen.
+Bei einem ausdrücklich beauftragten Eingriff gilt:
+
+- Nur die konkret verlangte Regeländerung umsetzen.
 - Fragen, Vorschläge, hypothetische Varianten und offene Optionen nicht als
   beschlossen darstellen.
 - Eine Korrektur an der maßgeblichen Stelle einarbeiten, statt gleichzeitig
   widersprüchliche Regeln stehen zu lassen.
-- Frühere Regeln nur dann historisieren, wenn ihr Verlauf für das Verständnis
-  weiterhin relevant ist.
-
-Entscheidungen über das Verhalten eines Agents im späteren Zielprojekt gehören
-in `boilerplate/AGENTS.md`. Entscheidungen über Struktur, Format und Pflege der
-späteren Wissensdatenbank gehören in `boilerplate/wiki.md`. Entsprechende
-Skill-Workflows müssen konsistent mitgeführt werden.
+- Synchronisierte Boilerplate- und Skill-Kopien konsistent mitführen, soweit
+  sie zum ausdrücklich benannten Änderungsumfang gehören.
 
 ## Synchronisationsregeln
 

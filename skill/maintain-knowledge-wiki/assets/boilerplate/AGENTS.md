@@ -43,10 +43,13 @@ Speicherauftrag dauerhaft festhalten:
   ändern oder löschen und protokolliert jede Entscheidung, Änderung oder
   Rücknahme knapp in `sources/decisions/log.md`. Dieses Log bleibt abgesehen
   von sachlichen Korrekturen append-only.
-- Entscheidungen über die allgemeine Arbeitsweise des Agenten werden in dieser
-  Datei festgehalten.
-- Entscheidungen über Aufbau, Format, Pflege oder Arbeitsabläufe der
-  Wissensdatenbank werden in `wiki.md` festgehalten.
+- Entscheidungen über die allgemeine Arbeitsweise des Agenten, die
+  Wiki-Regeln oder andere persistente Steuerung werden nicht automatisch
+  festgehalten. Die betreffenden Steuerdateien bleiben schreibgeschützt, außer
+  der Benutzer beauftragt ausdrücklich die genaue Datei und konkrete Änderung.
+- Aus fachlichen Projektentscheidungen darf keine Änderung an
+  Agentenkonfigurationen oder vergleichbaren persistenten Steuerdateien
+  abgeleitet werden.
 
 Eine Korrektur ersetzt die bisher gültige Regel oder Entscheidung an ihrer
 maßgeblichen Stelle. Soweit für das Verständnis relevant, bleibt erkennbar,
@@ -54,6 +57,15 @@ welche frühere Entscheidung dadurch abgelöst wurde. Der Agent erfasst nur klar
 getroffene Entscheidungen als verbindlich; Fragen, Vorschläge,
 Gedankenexperimente und noch offene Optionen werden nicht als beschlossene
 Entscheidungen ausgegeben.
+
+## Schutz persistenter Steuerdateien
+
+Bei gewöhnlicher Wiki-Arbeit werden `AGENTS.md`, `CLAUDE.md`, weitere
+Agentenkonfigurationen, `wiki.md` und vergleichbare persistente Steuerdateien
+ausschließlich gelesen und befolgt. Sie dürfen nur bearbeitet werden, wenn der
+Benutzer genau die betroffene Datei und die konkrete Änderung ausdrücklich
+beauftragt hat. Ein Initialisierungs-, Ingest-, Pflege-, Abfrage- oder
+Entscheidungsauftrag allein erteilt diese Berechtigung nicht.
 
 ## Werkzeuge und Installationen
 

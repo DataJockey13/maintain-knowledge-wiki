@@ -33,8 +33,12 @@ Das Wiki MUSS:
    `sources/decisions/` werden vom Agenten angelegt, geändert oder gelöscht.
 2. **Wiki** enthält die vom Agenten erzeugten und gepflegten Markdown-Seiten.
    Der Agent darf diese Schicht im Rahmen der aktuellen Aufgabe bearbeiten.
-3. **Anweisungen** bestehen aus `AGENTS.md` und dieser Datei. Änderungen daran
-   erfolgen nur auf ausdrücklichen Wunsch des Benutzers.
+3. **Anweisungen** bestehen aus den anwendbaren Projekt- und
+   Agentenkonfigurationen sowie dieser Datei. Sie werden für Wiki-Aufgaben
+   ausschließlich als Read-only-Kontext gelesen und befolgt. Eine Bearbeitung
+   ist nur zulässig, wenn der Benutzer die genaue Datei und konkrete Änderung
+   ausdrücklich beauftragt hat. Gewöhnliche Wiki-Arbeit und fachliche
+   Projektentscheidungen erteilen keine solche Berechtigung.
 
 ### 2.2 Standardpfade
 
@@ -552,12 +556,12 @@ persistentes Wissen und MUSS ohne zusätzliche Aufforderung zuerst unter
 das Wiki integriert werden. Das gilt ebenso, wenn der Benutzer eine vorhandene
 Entscheidung bestätigt, präzisiert, ersetzt, korrigiert oder zurücknimmt.
 
-Nicht in das Wiki gehören Meta-Entscheidungen:
-
-- Regeln zur allgemeinen Arbeitsweise des Agenten werden in `AGENTS.md`
-  gepflegt.
-- Regeln zu Aufbau, Format, Pflege oder Arbeitsabläufen des Wikis werden in
-  dieser Datei gepflegt.
+Nicht automatisch persistiert werden Meta-Entscheidungen über allgemeines
+Agentenverhalten, Wiki-Regeln oder andere dauerhafte Steuerung. Die vorhandenen
+Steuerdateien bleiben unverändert, solange der Benutzer nicht die genaue Datei
+und konkrete Änderung ausdrücklich beauftragt. Insbesondere darf aus einer
+fachlichen Projektentscheidung keine Änderung der Agentenkonfiguration oder
+dieser Wiki-Regeldatei abgeleitet werden.
 
 Eine Aussage gilt nur dann als Entscheidung, wenn der Benutzer sie erkennbar
 als verbindliche Wahl oder Korrektur formuliert. Bloße Ideen, Fragen,
