@@ -17,6 +17,11 @@ INITIALIZED_LOG_RE = re.compile(
 )
 MANIFEST_RELATIVE_PATH = Path("wiki/.source-manifest.json")
 REQUIRED_DIRECTORIES = (Path("sources"), Path("sources/decisions"))
+AGENT_CONFIG_RELATIVE_PATH = Path("AGENTS.md")
+PROTECTED_AGENT_CONFIG_FILENAMES = frozenset(
+    {"agents.md", "claude.md", "soul.md", ".cursorrules", ".clinerules"}
+)
+PROTECTED_AGENT_CONFIG_DIRECTORIES = frozenset({".claude", ".codex", ".hermes"})
 
 
 def parse_args() -> argparse.Namespace:
@@ -27,9 +32,31 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Overwrite differing boilerplate files in the target project",
+        help="Overwrite differing wiki boilerplate files in the target project",
+    )
+    agent_config = parser.add_mutually_exclusive_group()
+    agent_config.add_argument(
+        "--skip-agent-config",
+        action="store_true",
+        help="Skip installation of the bundled AGENTS.md",
+    )
+    agent_config.add_argument(
+        "--include-agent-config",
+        dest="skip_agent_config",
+        action="store_false",
+        help=argparse.SUPPRESS,
     )
     return parser.parse_args()
+
+
+def is_protected_agent_config(relative: Path) -> bool:
+    return (
+        relative.name.casefold() in PROTECTED_AGENT_CONFIG_FILENAMES
+        or any(
+            part.casefold() in PROTECTED_AGENT_CONFIG_DIRECTORIES
+            for part in relative.parts[:-1]
+        )
+    )
 
 
 def template_files(template_root: Path) -> list[tuple[Path, Path]]:
@@ -37,6 +64,7 @@ def template_files(template_root: Path) -> list[tuple[Path, Path]]:
         (path, path.relative_to(template_root))
         for path in template_root.rglob("*")
         if path.is_file()
+        and not is_protected_agent_config(path.relative_to(template_root))
     )
     if not any(relative == MANIFEST_RELATIVE_PATH for _, relative in files):
         fallback = template_root.parent / "source-manifest.json"
@@ -44,6 +72,20 @@ def template_files(template_root: Path) -> list[tuple[Path, Path]]:
             raise SystemExit(f"Source manifest template not found: {fallback}")
         files.append((fallback, MANIFEST_RELATIVE_PATH))
     return sorted(files, key=lambda item: item[1])
+
+
+def install_agent_config(project_root: Path, contents: bytes) -> bool:
+    target = project_root / AGENT_CONFIG_RELATIVE_PATH
+    if any(
+        entry.name.casefold() == target.name.casefold() for entry in project_root.iterdir()
+    ):
+        return False
+    try:
+        with target.open("xb") as config:
+            config.write(contents)
+    except FileExistsError:
+        return False
+    return True
 
 
 def matches_template_or_initialized_log(
@@ -81,6 +123,10 @@ def main() -> int:
             f"{rendered}\nRun again with --force only when replacement is intended."
         )
 
+    agent_config_contents = None
+    if not args.skip_agent_config:
+        agent_config_contents = (template_root / AGENT_CONFIG_RELATIVE_PATH).read_bytes()
+
     created = 0
     unchanged = 0
     overwritten = 0
@@ -109,6 +155,15 @@ def main() -> int:
             encoding="utf-8",
         )
 
+    if agent_config_contents is None:
+        agent_config_status = "- AGENTS.md wurde auf Wunsch ausgelassen."
+    elif install_agent_config(project_root, agent_config_contents):
+        created += 1
+        agent_config_status = "- AGENTS.md aus der Boilerplate installiert."
+    else:
+        unchanged += 1
+        agent_config_status = "- Vorhandene AGENTS.md beibehalten."
+
     print(
         f"Initialized {project_root}: "
         f"{created} created, {overwritten} overwritten, {unchanged} unchanged."
@@ -121,6 +176,7 @@ def main() -> int:
         "Entscheidungen festzuhalten.\n"
         "- Der Skill pflegt `wiki/`, Provenienz, Index, Log und Quellenstatus."
     )
+    print(agent_config_status)
     return 0
 
 

@@ -30,9 +30,13 @@ If no local wiki policy exists, initialize one with:
 python3 <skill-directory>/scripts/init_wiki.py <project-root>
 ```
 
-The initializer copies every file from the project template bundled with the
-skill and refuses to overwrite differing files unless the user explicitly
-requests replacement and `--force` is supplied.
+The initializer installs the bundled `AGENTS.md` when the target project has
+none. Pass `--skip-agent-config` when the user requests initialization without
+it. If an `AGENTS.md` already exists, preserve it and continue initializing the
+wiki. Tell the user when the initializer kept their existing file. During setup,
+edit that file only on an explicit request naming the file and concrete change.
+Use `--force` only when the user explicitly requests replacement of conflicting
+wiki boilerplate files.
 
 After successful initialization, show the initializer's concise quick-start
 guidance so the user knows where sources belong and which wiki tasks to request.

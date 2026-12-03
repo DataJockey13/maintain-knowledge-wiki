@@ -86,7 +86,7 @@ Nutze $maintain-knowledge-wiki, um diese Frage anhand des Wikis zu beantworten.
 Nutze $maintain-knowledge-wiki, um das Wiki zu prüfen und zu pflegen.
 ```
 
-Das initialisierte Zielprojekt enthält:
+Das initialisierte Zielprojekt enthält standardmäßig:
 
 ```text
 AGENTS.md
@@ -99,9 +99,14 @@ wiki/
   log.md
 ```
 
-Die Initialisierung bewahrt vorhandene Projektdateien und verweigert das
-Überschreiben abweichender Inhalte, sofern eine Ersetzung nicht ausdrücklich
-angefordert wurde.
+Bei der Initialisierung wird die mitgelieferte `AGENTS.md` angelegt, wenn sie
+im Zielprojekt fehlt. Wer sie auslassen möchte, etwa über einen Hermes-Dialog,
+kann den Skill mit der Initialisierung ohne `AGENTS.md` beauftragen. Das
+Initialisierungsskript verwendet dafür `--skip-agent-config`.
+
+Eine vorhandene `AGENTS.md` bleibt erhalten. In diesem Fall richtet der Skill
+das Wiki weiter ein und meldet, dass er die vorhandene Datei beibehalten hat.
+`--force` erlaubt nur das Überschreiben abweichender Wiki-Boilerplate-Dateien.
 
 ## Repository-Struktur
 
