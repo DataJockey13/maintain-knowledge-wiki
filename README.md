@@ -1,20 +1,19 @@
 # Maintain Knowledge Wiki
 
-Eine portable Boilerplate mit Codex-Skill für persistente, agentengepflegte
+Eine portable Boilerplate mit Agent-Skill für persistente, agentengepflegte
 Markdown-Wissensdatenbanken nach Open Knowledge Format (OKF) v0.2.
 
-Der Skill stellt Codex einen wiederholbaren Arbeitsablauf bereit, um
-Projektquellen und Entscheidungen in ein vernetztes Wiki mit nachvollziehbarer
-Provenienz zu überführen. Er kann eine neue Wissensdatenbank initialisieren,
-Quellen einlesen, Entscheidungen festhalten, Fragen anhand des gesammelten
-Wissens beantworten, semantisch redundante Quellen entfernen und das Ergebnis
-prüfen.
+Der Skill führt Projektquellen und Entscheidungen in einem vernetzten Wiki
+mit nachvollziehbarer Provenienz zusammen. Der Agent kann damit ein Wiki
+initialisieren, Quellen einlesen, Entscheidungen festhalten, Fragen anhand
+des Wikis beantworten, semantisch redundante Quellen entfernen und den
+Wissensbestand prüfen.
 
-Aktuelle Skill-Version: **0.4.1**
+Die Skill-Version steht in [`VERSION`](skill/maintain-knowledge-wiki/VERSION).
 
 ## Funktionsumfang
 
-- Wiederverwendbarer Codex-Skill mit deterministischen Skripten zur
+- Wiederverwendbarer Agent-Skill mit deterministischen Skripten zur
   Initialisierung und Prüfung
 - Projekt-Boilerplate mit Agentenanweisungen, Wiki-Regeln und initialer
   OKF-Verzeichnisstruktur
@@ -25,50 +24,77 @@ Aktuelle Skill-Version: **0.4.1**
 - Schutz vor unbeabsichtigtem Überschreiben von Projektdateien oder Löschen von
   Quellen ohne nachgewiesene semantische Abdeckung
 
-## Codex-Skill installieren
+## Skill installieren
 
-Bitte Codex, den Skill aus diesem Repository zu installieren:
+Installiere den Ordner `skill/maintain-knowledge-wiki/` mit dem Skill-Installer
+deines Agenten oder kopiere ihn vollständig in dessen Skill-Verzeichnis.
+Der Agent braucht Zugriff auf das Zielprojekt und Python 3 für die mitgelieferten
+Skripte. Eine installierte Kopie kannst du durch einen neueren Stand des Ordners
+ersetzen.
+
+### Codex
+
+Nutze in Codex den eingebauten Skill-Installer.
 
 ```text
 Nutze $skill-installer, um den Skill aus diesem Repository zu installieren:
 https://github.com/DataJockey13/maintain-knowledge-wiki/tree/main/skill/maintain-knowledge-wiki
 ```
 
-Der Installer kopiert einen Stand des Skills in das lokale Skill-Verzeichnis
-des aktuellen Benutzers. Die Installation wird nicht automatisch aktualisiert,
-wenn sich dieses Repository ändert. Für eine neuere Version muss die lokale
-Kopie bewusst ersetzt oder neu installiert werden.
+### Claude Code
 
-Für eine Entwicklungsinstallation, die sich mit `git pull` aktualisieren
-lässt, kann das Repository geklont und der Skill in das benutzerspezifische
-Verzeichnis eingebunden werden:
+Kopiere den Skill in das persönliche Skill-Verzeichnis. Projektbezogene
+Installationen liegen im Zielprojekt unter `.claude/skills/`.
+[Claude-Code-Dokumentation](https://code.claude.com/docs/en/skills)
 
 ```bash
 git clone https://github.com/DataJockey13/maintain-knowledge-wiki.git
-mkdir -p "$HOME/.agents/skills"
-ln -s "$PWD/maintain-knowledge-wiki/skill/maintain-knowledge-wiki" \
-  "$HOME/.agents/skills/maintain-knowledge-wiki"
+mkdir -p "$HOME/.claude/skills"
+cp -R maintain-knowledge-wiki/skill/maintain-knowledge-wiki "$HOME/.claude/skills/"
 ```
 
-Codex erkennt neue und lokal geänderte Skills normalerweise automatisch. Falls
-der Skill nicht erscheint, sollte Codex neu gestartet werden.
+### Hermes Agent
 
-## Hermes-Skill installieren
-
-Mit Hermes Agent v0.20.6 lässt sich der Skill direkt aus dem GitHub-Unterpfad
-installieren:
+Der Skill-Installer kann den Ordner direkt aus dem GitHub-Repository laden.
+[Hermes-Dokumentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)
 
 ```bash
 hermes skills install DataJockey13/maintain-knowledge-wiki/skill/maintain-knowledge-wiki
 ```
 
+### Entwicklungsinstallation
+
+Für die Arbeit am Skill kannst du den geklonten Skill-Ordner in einem
+Skill-Verzeichnis verlinken, sofern dein Agent symbolische Links unterstützt.
+`git pull` aktualisiert dann den verlinkten Arbeitsstand.
+
 ## Verwendung
 
-Der Skill kann in Codex ausdrücklich aufgerufen werden:
+Öffne das Zielprojekt mit deinem Agenten und bitte ihn, mit dem Skill
+`maintain-knowledge-wiki` eine Wissensdatenbank zu initialisieren. Der genaue
+Aufruf hängt vom Agenten ab.
+
+### Beispiele für den Aufruf
+
+**Codex**
 
 ```text
 Nutze $maintain-knowledge-wiki, um in diesem Projekt eine Wissensdatenbank zu initialisieren.
 ```
+
+**Claude Code**
+
+```text
+/maintain-knowledge-wiki Initialisiere eine Wissensdatenbank in diesem Projekt.
+```
+
+**Hermes Agent**
+
+```text
+/maintain-knowledge-wiki Initialisiere eine Wissensdatenbank in diesem Projekt.
+```
+
+### Mit dem Wiki arbeiten
 
 Sobald die Wissensdatenbank eingerichtet ist, hält der Agent klar getroffene
 oder korrigierte Projektentscheidungen automatisch dauerhaft fest. Der
@@ -76,14 +102,15 @@ Benutzer muss dafür keinen zusätzlichen Auftrag zum Speichern oder
 Protokollieren geben. Fragen, Vorschläge, hypothetische Varianten und noch
 offene Optionen gelten dagegen nicht als beschlossene Entscheidungen.
 
-Nach der Initialisierung werden die Ausgangsmaterialien unter `sources/`
-abgelegt und anschließend von Codex eingelesen. Weitere Beispielaufträge:
+Lege nach der Initialisierung die Ausgangsmaterialien unter `sources/` ab.
+Die folgenden Aufträge kannst du deinem Agenten unabhängig von der
+Aufrufsyntax geben.
 
 ```text
-Nutze $maintain-knowledge-wiki, um alle ausstehenden Quellen einzulesen.
-Nutze $maintain-knowledge-wiki, um diese Projektentscheidung festzuhalten.
-Nutze $maintain-knowledge-wiki, um diese Frage anhand des Wikis zu beantworten.
-Nutze $maintain-knowledge-wiki, um das Wiki zu prüfen und zu pflegen.
+Lies mit maintain-knowledge-wiki alle ausstehenden Quellen ein.
+Halte diese Projektentscheidung im Wiki fest.
+Beantworte diese Frage anhand des Wikis und nenne die verwendeten Seiten.
+Prüfe das Wiki auf veraltete Inhalte und defekte Links.
 ```
 
 Das initialisierte Zielprojekt enthält standardmäßig:
@@ -114,7 +141,7 @@ Wiki-Boilerplate-Dateien.
 ```text
 boilerplate/                    Kanonische Vorlage für das Zielprojekt
 references/                     Produktidee und OKF-v0.2-Spezifikation
-skill/maintain-knowledge-wiki/  Installierbarer Codex-Skill
+skill/maintain-knowledge-wiki/  Installierbarer Agent-Skill
 ```
 
 `boilerplate/` ist die kanonische Vorlage. Die synchronisierte Kopie unter
@@ -138,8 +165,15 @@ Bei Änderungen an Boilerplate oder Skill:
 Die projektspezifischen Beitrags- und Synchronisationsregeln stehen in
 [`AGENTS.md`](AGENTS.md).
 
-## Lizenz
+## Lizenzen und Quellen
 
-Dieses Projekt steht unter der [MIT-Lizenz](LICENSE). Der Skill darf verwendet,
-kopiert, verändert und weitergegeben werden, sofern der Copyright- und
-Lizenzhinweis erhalten bleibt.
+- **Skill und Boilerplate.** Die eigenen Projektbestandteile stehen unter der
+  MIT-Lizenz. Der Lizenztext liegt im Repository und im installierbaren Skill.
+  [MIT-Lizenz im Repository](LICENSE) · [MIT-Lizenz im Skill](skill/maintain-knowledge-wiki/references/LICENSE-MIT.txt)
+- **Open Knowledge Format v0.2.** Die mitgelieferte Spezifikation stammt aus
+  Googles Knowledge Catalog und steht unter Apache-2.0. Das Repository und der
+  installierbare Skill enthalten den vollständigen Lizenztext. Die hiesige
+  Fassung entfernt vereinzelte Leerzeichen am Zeilenende. [Originalspezifikation](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/3fcbb9f828c2f23d109c855ee403c3a4c81f3a96/okf/SPEC.md) · [Apache-2.0-Lizenztext](skill/maintain-knowledge-wiki/references/LICENSE-OKF.md)
+- **LLM Wiki von Andrej Karpathy.** Der Gist ist die Inspiration für das
+  Projekt. Im Original ist für den Text keine ausdrückliche Lizenz angegeben.
+  [Lokale Referenz](references/idea.md) · [Original-Gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
