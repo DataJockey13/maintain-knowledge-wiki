@@ -9,7 +9,7 @@ initialisieren, Quellen einlesen, Entscheidungen festhalten, Fragen anhand
 des Wikis beantworten, semantisch redundante Quellen entfernen und den
 Wissensbestand prüfen.
 
-Die Skill-Version steht in [`VERSION`](skill/maintain-knowledge-wiki/VERSION).
+**Skill-Version 0.5.0**
 
 ## Funktionsumfang
 
