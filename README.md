@@ -108,6 +108,13 @@ Eine vorhandene `AGENTS.md` bleibt erhalten. In diesem Fall richtet der Skill
 das Wiki weiter ein und meldet, dass er die vorhandene Datei beibehalten hat.
 `--force` erlaubt nur das Überschreiben abweichender Wiki-Boilerplate-Dateien.
 
+Damit der Agent das Wiki bei Projektarbeit findet, prüft der Skill den Verweis
+in der maßgeblichen Projektanweisung. Für Codex ist das in der Regel `AGENTS.md`,
+für Claude Code bei vorhandener `CLAUDE.md` diese Datei. Fehlt der Verweis,
+schlägt der Skill einen kurzen Hinweis auf `wiki.md` und `wiki/index.md` vor.
+Auf ausdrücklichen Auftrag ergänzt er ihn in der benannten Datei. Ein vorhandener
+Import aus `CLAUDE.md`, der die Wiki-Anweisung bereits einbindet, genügt.
+
 ## Repository-Struktur
 
 ```text

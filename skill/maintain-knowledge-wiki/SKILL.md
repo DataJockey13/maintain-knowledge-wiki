@@ -42,6 +42,22 @@ After successful initialization, show the initializer's concise quick-start
 guidance so the user knows where sources belong and which wiki tasks to request.
 Do not expand it unless the user asks for more detail.
 
+### Connect the wiki to project instructions
+
+After initialization, check whether the instructions loaded by the target agent
+direct it to use `wiki.md` and `wiki/index.md` for project work. Check `AGENTS.md`
+for Codex and any applicable `CLAUDE.md` for Claude Code. If a `CLAUDE.md` already
+imports an `AGENTS.md` that directs the agent to the wiki, that covers Claude
+Code too. Use paths relative to the instruction file when proposing a reference.
+
+If the link is missing, name the affected file and offer one short instruction
+to consult the wiki for project questions and changes, read `wiki.md` for wiki
+rules, and start at `wiki/index.md`. Add it only when the user explicitly names
+the file and requests the change. Preserve existing instructions and reuse an
+equivalent reference if present. Honor a request to leave agent instructions
+as-is. Apply the same procedure when the user asks to connect an already
+initialized wiki to the project's instructions.
+
 ## Route the task
 
 - **Initialize**: Copy the boilerplate, inspect existing project conventions,
