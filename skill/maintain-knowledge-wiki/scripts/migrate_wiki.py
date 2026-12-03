@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from okf import Document, RESERVED, field, markdown_files, path_fields, resolve_path
+from okf import Document, RESERVED, classify_path, field, markdown_files, path_fields
 
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -63,15 +63,11 @@ def plan_paths(bundle: Path, path: Path, document: Document, problems: list[str]
     relative = path.relative_to(bundle)
     for entry in path_fields(document.mapping):
         value = entry.node.value
-        result = resolve_path(bundle, path, value, legacy=True, allows_scope=entry.allows_scope)
+        result = classify_path(bundle, path, value, okf_version="0.2", allows_scope=entry.allows_scope)
         label = f"{relative}: {entry.name} {value!r}"
-        if result.kind == "ambiguous":
-            current = result.target.relative_to(bundle)
-            legacy = result.alternate.relative_to(bundle)
-            problems.append(f"{label}: choose the intended target ({current} or {legacy})")
-        elif result.kind == "unresolved-legacy":
-            problems.append(f"{label}: confirm the intended target using /, ./ or ../")
-        elif result.kind == "legacy":
+        if result == "unresolved-legacy":
+            problems.append(f"{label}: target not found; specify its path with /, ./ or ../")
+        elif result == "legacy":
             if entry.anchored or path.is_symlink():
                 problems.append(f"{label}: update the shared YAML value or symlinked file manually")
                 continue

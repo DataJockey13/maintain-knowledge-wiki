@@ -158,45 +158,42 @@ def exists_with_case(bundle: Path, path: Path) -> bool:
     return True
 
 
-@dataclass
-class PathResolution:
-    kind: str
-    target: Path | None = None
-    alternate: Path | None = None
-
-
-def resolve_path(
-    bundle: Path, source: Path, value: str, *, legacy: bool = False, allows_scope: bool = False
-) -> PathResolution:
+def classify_path(
+    bundle: Path, source: Path, value: str, *, okf_version: str | None = "0.3", allows_scope: bool = False
+) -> str:
     if not value:
-        return PathResolution("external")
+        return "external"
     if any(character.isspace() for character in value):
-        return PathResolution("external" if allows_scope else "invalid")
+        return "external" if allows_scope else "invalid"
     try:
         url = urlsplit(value)
     except ValueError:
-        return PathResolution("invalid")
+        return "invalid"
     if url.scheme or url.netloc or not url.path:
-        return PathResolution("external")
+        return "external"
     path = unquote(url.path)
     if "\x00" in path:
-        return PathResolution("invalid")
+        return "invalid"
     raw_target = bundle / path.lstrip("/") if path.startswith("/") else source.parent / path
     current = visible_target(bundle, raw_target)
     matches_current = current is not None and exists_with_case(bundle, current)
-    if legacy and not path.startswith(("/", "./", "../")) and source.parent != bundle:
-        old = visible_target(bundle, bundle / path)
-        if old is not None and old != current and exists_with_case(bundle, old):
-            if matches_current and current.resolve() != old.resolve():
-                return PathResolution("ambiguous", current, old)
-            if not matches_current:
-                return PathResolution("legacy", old)
+    if (
+        okf_version in {None, "0.1", "0.2"}
+        and not path.startswith(("/", "./", "../"))
+        and source.parent != bundle
+    ):
+        # A declared 0.2 bundle uses the root convention of the legacy examples.
+        # Undeclared and 0.1 bundles use the file-relative interpretation first.
+        if okf_version == "0.2" or not matches_current:
+            old = visible_target(bundle, bundle / path)
+            if old is not None and old != current and exists_with_case(bundle, old):
+                return "legacy"
         if current is not None and not matches_current and not (allows_scope and not re.search(r"[/.]", path)):
-            return PathResolution("unresolved-legacy", current)
+            return "unresolved-legacy"
     if current is None:
-        return PathResolution("outside")
+        return "outside"
     if matches_current:
-        return PathResolution("local", current)
+        return "local"
     if allows_scope and not re.search(r"[/.]", path):
-        return PathResolution("external")
-    return PathResolution("missing", current)
+        return "external"
+    return "missing"

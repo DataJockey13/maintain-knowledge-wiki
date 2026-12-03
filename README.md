@@ -10,7 +10,7 @@ initialisieren, Quellen einlesen, Entscheidungen festhalten, Fragen anhand
 des Wikis beantworten, semantisch redundante Quellen entfernen und den
 Wissensbestand prüfen.
 
-**Skill-Version 0.6.0**
+**Skill-Version 0.6.1**
 
 ## Funktionsumfang
 
@@ -164,7 +164,9 @@ Migration kannst du separat beauftragen. Zum Prüfen in der Kommandozeile:
 python3 <skill-verzeichnis>/scripts/migrate_wiki.py <projektverzeichnis>
 ```
 
-Der Befehl zeigt die geplanten Änderungen und meldet mehrdeutige Pfade.
+Bei einem 0.2-Pfad wie `references/quelle.md` in den Metadaten hat das
+vorhandene Ziel ab `wiki/` Vorrang. Die Migration ergänzt in diesem Fall den
+führenden `/`. Die Vorschau zeigt diese Änderungen und meldet fehlende Ziele.
 Prüfe die Liste und führe den Befehl mit `--apply` aus, wenn du migrieren
 möchtest. Eine unveränderte Wiki-Regeldatei aus Skill 0.5.0 wird dabei auf 0.3
 aktualisiert. Bei eigenen Regeln in `wiki.md` prüfst du sie zuerst auf

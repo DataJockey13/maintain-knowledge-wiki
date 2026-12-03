@@ -252,11 +252,10 @@ Use local `wiki.md` for project-specific conventions.
 - In both versions, `/` starts at the wiki bundle root and `./` or `../` starts
   at the containing file. Standard Markdown links without `/` remain relative
   to the file. For a new metadata reference to a bundle-root path, include `/`.
-- In 0.3, other relative metadata paths are file-relative. In 0.2, a bare path
-  like `references/source.md` can name a legacy bundle-root target. Check the
-  written project convention and targets. If the file-relative target is
-  missing, use the bundle-root target when it exists. If both point to different
-  files and the project gives no answer, report the ambiguity.
+- In a declared 0.2 wiki, an existing bundle-root target takes precedence for a
+  bare metadata path like `references/source.md`. If that target is missing,
+  use the file-relative target when it exists. In 0.3, such paths are
+  file-relative. For an undeclared version, try the file-relative target first.
 - Keep references outside the bundle external when reading OKF paths. Use the
   separate project source workflow for `sources/`.
 - Preserve unknown fields and root-index frontmatter. Keep earlier `verified`
@@ -274,8 +273,8 @@ Preview a declared 0.2 bundle with:
 python3 <skill-directory>/scripts/migrate_wiki.py <project-root>
 ```
 
-The preview reports legacy path rewrites and ambiguous targets. Resolve those
-targets with the user or reliable project evidence. The preview also flags a
+The preview writes nothing. It lists paths that would gain a leading `/` and
+flags missing targets that need a more explicit path. The preview also flags a
 stock `wiki.md` replacement or a custom policy that needs review. Before
 applying a migration that changes `wiki.md`, get the project's required
 authorization for that file and the specific rule changes. Preserve custom

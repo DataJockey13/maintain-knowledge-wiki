@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 from pathlib import PurePosixPath
-from okf import Document, RESERVED, markdown_files, path_fields, resolve_path
+from okf import Document, RESERVED, classify_path, markdown_files, path_fields
 
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -210,16 +210,12 @@ def main() -> int:
                 warnings.append(f"{relative}: no concept type")
             else:
                 for entry in path_fields(metadata):
-                    result = resolve_path(
+                    result = classify_path(
                         bundle, path, entry.node.value,
-                        legacy=version in {None, "0.1", "0.2"}, allows_scope=entry.allows_scope,
+                        okf_version=version, allows_scope=entry.allows_scope,
                     )
-                    if result.kind == "ambiguous":
-                        current = result.target.relative_to(bundle)
-                        legacy = result.alternate.relative_to(bundle)
-                        warnings.append(f"{relative}: ambiguous {entry.name}: {current} or {legacy}")
-                    elif result.kind not in {"local", "legacy", "external"}:
-                        warnings.append(f"{relative}: {result.kind} {entry.name} -> {entry.node.value}")
+                    if result not in {"local", "legacy", "external"}:
+                        warnings.append(f"{relative}: {result} {entry.name} -> {entry.node.value}")
 
         if path.name == "index.md" and path != index and metadata is not None:
             errors.append(f"{relative}: only the root index may have frontmatter")
@@ -234,9 +230,9 @@ def main() -> int:
         for raw_target in LINK_RE.findall(document.body):
             parts = raw_target.split(maxsplit=1)
             target = parts[0].strip("<>") if parts else ""
-            result = resolve_path(bundle, path, target)
-            if result.kind not in {"local", "external"}:
-                warnings.append(f"{relative}: {result.kind} link -> {raw_target}")
+            result = classify_path(bundle, path, target)
+            if result not in {"local", "external"}:
+                warnings.append(f"{relative}: {result} link -> {raw_target}")
 
     for message in errors:
         print(f"ERROR: {message}")
