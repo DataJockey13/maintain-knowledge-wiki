@@ -12,7 +12,8 @@ Direkte Anweisungen des Benutzers haben Vorrang.
 ## Projektziel
 
 Dieses Repository entwickelt eine portable Grundlage für eine persistente,
-agentengepflegte Wissensdatenbank nach Open Knowledge Format (OKF) v0.2.
+agentengepflegte Wissensdatenbank nach Open Knowledge Format (OKF) v0.3
+mit Unterstützung bestehender OKF-v0.2-Wikis.
 Ausgeliefert werden:
 
 - eine direkt in andere Projekte kopierbare Boilerplate und
@@ -34,7 +35,8 @@ ohne ausdrücklichen Auftrag ein Root-`wiki/`, Root-`wiki.md` oder Root-
 - `skill/maintain-knowledge-wiki/` ist die kanonische, versionierbare
   Skill-Quelle dieses Repositories.
 - `references/idea.md` beschreibt die ursprüngliche Produktidee.
-- `references/okf-v0.2.md` ist die zugrunde liegende Formatspezifikation.
+- `references/okf-v0.3.md` ist die Formatspezifikation für neue Wikis.
+- `references/okf-v0.2.md` dokumentiert das ältere Format.
 - `~/.codex/skills/maintain-knowledge-wiki/` ist nur die lokal installierte
   Kopie des Skills und nicht die primäre Quelle.
 

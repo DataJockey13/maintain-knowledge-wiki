@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Perform dependency-free structural checks on an OKF Markdown bundle."""
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["ruamel.yaml>=0.18.16,<0.19"]
+# ///
+"""Perform structural checks on an OKF Markdown bundle."""
 
 from __future__ import annotations
 
@@ -8,49 +12,24 @@ import json
 import re
 from pathlib import Path
 from pathlib import PurePosixPath
-from urllib.parse import unquote, urlsplit
+from okf import Document, RESERVED, markdown_files, path_fields, resolve_path
 
-RESERVED = {"index.md", "log.md"}
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
-TYPE_RE = re.compile(r"^type:\s*(.+?)\s*$", re.MULTILINE)
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 SOURCE_STATUSES = {"pending", "processed", "missing", "removed"}
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Lint an OKF v0.2 wiki bundle.")
+    parser = argparse.ArgumentParser(description="Lint an OKF wiki bundle, including legacy 0.2 paths.")
     parser.add_argument("bundle", nargs="?", type=Path, default=Path("wiki"))
     return parser.parse_args()
-
-
-def frontmatter(text: str) -> tuple[str | None, str]:
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        return None, text
-    for index in range(1, len(lines)):
-        if lines[index].strip() == "---":
-            return "\n".join(lines[1:index]), "\n".join(lines[index + 1 :])
-    return None, text
-
-
-def local_link_target(bundle: Path, source: Path, raw_target: str) -> Path | None:
-    target = raw_target.strip().split(maxsplit=1)[0].strip("<>")
-    parsed = urlsplit(target)
-    if parsed.scheme or parsed.netloc or target.startswith("#"):
-        return None
-    path_text = unquote(parsed.path)
-    if not path_text or not path_text.lower().endswith(".md"):
-        return None
-    if path_text.startswith("/"):
-        return bundle / path_text.lstrip("/")
-    return source.parent / path_text
 
 
 def lint_source_manifest(
     bundle: Path, errors: list[str], warnings: list[str]
 ) -> None:
     manifest_path = bundle / ".source-manifest.json"
-    if not manifest_path.exists():
+    if manifest_path.resolve().parent != bundle or not manifest_path.is_file():
         warnings.append("Root .source-manifest.json is missing")
         return
 
@@ -201,41 +180,63 @@ def main() -> int:
         print(f"ERROR: Bundle directory does not exist: {bundle}")
         return 2
 
-    markdown_files = sorted(bundle.rglob("*.md"))
-    if not (bundle / "index.md").exists():
+    files = sorted(markdown_files(bundle))
+    index = bundle / "index.md"
+    version = None
+    if index not in files:
         warnings.append("Root index.md is missing")
-    if not (bundle / "log.md").exists():
+    else:
+        try:
+            version = Document.parse(index.read_text(encoding="utf-8")).version()
+        except (OSError, ValueError) as error:
+            errors.append(f"index.md: {error}")
+    if bundle / "log.md" not in files:
         warnings.append("Root log.md is missing")
+    print(f"OKF version: {version or 'undeclared (legacy path fallback)'}")
 
     lint_source_manifest(bundle, errors, warnings)
 
-    for path in markdown_files:
+    for path in files:
         relative = path.relative_to(bundle)
-        text = path.read_text(encoding="utf-8")
+        try:
+            document = Document.parse(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            errors.append(f"{relative}: {error}")
+            continue
 
+        metadata = document.mapping
         if path.name not in RESERVED:
-            metadata, _ = frontmatter(text)
-            if metadata is None:
-                errors.append(f"{relative}: missing or unclosed YAML frontmatter")
+            if not document.is_concept():
+                warnings.append(f"{relative}: no concept type")
             else:
-                match = TYPE_RE.search(metadata)
-                if not match or not match.group(1).strip().strip("'\""):
-                    errors.append(f"{relative}: missing or empty type")
+                for entry in path_fields(metadata):
+                    result = resolve_path(
+                        bundle, path, entry.node.value,
+                        legacy=version in {None, "0.1", "0.2"}, allows_scope=entry.allows_scope,
+                    )
+                    if result.kind == "ambiguous":
+                        current = result.target.relative_to(bundle)
+                        legacy = result.alternate.relative_to(bundle)
+                        warnings.append(f"{relative}: ambiguous {entry.name}: {current} or {legacy}")
+                    elif result.kind not in {"local", "legacy", "external"}:
+                        warnings.append(f"{relative}: {result.kind} {entry.name} -> {entry.node.value}")
 
-        if path.name == "index.md" and path != bundle / "index.md":
-            metadata, _ = frontmatter(text)
-            if metadata is not None:
-                errors.append(f"{relative}: only the root index may have frontmatter")
+        if path.name == "index.md" and path != index and metadata is not None:
+            errors.append(f"{relative}: only the root index may have frontmatter")
 
         if path.name == "log.md":
-            for heading in re.findall(r"^## (.+?)\s*$", text, re.MULTILINE):
-                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", heading):
+            if metadata is not None:
+                errors.append(f"{relative}: log.md may not have frontmatter")
+            for heading in re.findall(r"^## ([^\r\n]+)", document.body, re.MULTILINE):
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", heading.rstrip()):
                     errors.append(f"{relative}: invalid log date heading '{heading}'")
 
-        for raw_target in LINK_RE.findall(text):
-            target = local_link_target(bundle, path, raw_target)
-            if target is not None and not target.resolve().exists():
-                warnings.append(f"{relative}: broken link -> {raw_target}")
+        for raw_target in LINK_RE.findall(document.body):
+            parts = raw_target.split(maxsplit=1)
+            target = parts[0].strip("<>") if parts else ""
+            result = resolve_path(bundle, path, target)
+            if result.kind not in {"local", "external"}:
+                warnings.append(f"{relative}: {result.kind} link -> {raw_target}")
 
     for message in errors:
         print(f"ERROR: {message}")
@@ -243,7 +244,7 @@ def main() -> int:
         print(f"WARN: {message}")
 
     print(
-        f"Checked {len(markdown_files)} Markdown files: "
+        f"Checked {len(files)} Markdown files: "
         f"{len(errors)} error(s), {len(warnings)} warning(s)."
     )
     return 1 if errors else 0

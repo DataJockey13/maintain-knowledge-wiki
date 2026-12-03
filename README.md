@@ -1,7 +1,8 @@
 # Maintain Knowledge Wiki
 
 Eine portable Boilerplate mit Agent-Skill für persistente, agentengepflegte
-Markdown-Wissensdatenbanken nach Open Knowledge Format (OKF) v0.2.
+Markdown-Wissensdatenbanken nach Open Knowledge Format (OKF) v0.3.
+Der Skill unterstützt auch bestehende OKF-v0.2-Wikis.
 
 Der Skill führt Projektquellen und Entscheidungen in einem vernetzten Wiki
 mit nachvollziehbarer Provenienz zusammen. Der Agent kann damit ein Wiki
@@ -9,7 +10,7 @@ initialisieren, Quellen einlesen, Entscheidungen festhalten, Fragen anhand
 des Wikis beantworten, semantisch redundante Quellen entfernen und den
 Wissensbestand prüfen.
 
-**Skill-Version 0.5.0**
+**Skill-Version 0.6.0**
 
 ## Funktionsumfang
 
@@ -30,9 +31,10 @@ Wissensbestand prüfen.
 
 Installiere den Ordner `skill/maintain-knowledge-wiki/` mit dem Skill-Installer
 deines Agenten oder kopiere ihn vollständig in dessen Skill-Verzeichnis.
-Der Agent braucht Zugriff auf das Zielprojekt und Python 3 für die mitgelieferten
-Skripte. Eine installierte Kopie kannst du durch einen neueren Stand des Ordners
-ersetzen.
+Der Agent braucht Zugriff auf das Zielprojekt und Python ab 3.9. Für den Linter
+und die Migration installiere `ruamel.yaml>=0.18.16,<0.19` in deiner
+Python-Umgebung oder starte den jeweiligen Befehl mit `uv run --script`.
+Eine installierte Kopie kannst du durch einen neueren Stand des Ordners ersetzen.
 
 ### Codex
 
@@ -152,11 +154,29 @@ Datei und konkrete Änderung benennt.
 Zur beauftragten Initialisierung gehört der kurze Wiki-Hinweis in vorhandenen
 Projektanweisungen oder das Anlegen der mitgelieferten `AGENTS.md`.
 
+## Bestehendes Wiki von OKF 0.2 auf 0.3 umstellen
+
+Der Skill erkennt die Formatversion in `wiki/index.md`. Ein bestehendes
+0.2-Wiki kann mit dem neuen Skill weiter auf 0.2 gepflegt werden. Eine
+Migration kannst du separat beauftragen. Zum Prüfen in der Kommandozeile:
+
+```bash
+python3 <skill-verzeichnis>/scripts/migrate_wiki.py <projektverzeichnis>
+```
+
+Der Befehl zeigt die geplanten Änderungen und meldet mehrdeutige Pfade.
+Prüfe die Liste und führe den Befehl mit `--apply` aus, wenn du migrieren
+möchtest. Eine unveränderte Wiki-Regeldatei aus Skill 0.5.0 wird dabei auf 0.3
+aktualisiert. Bei eigenen Regeln in `wiki.md` prüfst du sie zuerst auf
+OKF-0.3-Kompatibilität und gibst anschließend `--policy-reviewed` an.
+Die Migration trägt `0.3` im Root-Index ein und schreibt Datum und
+Skill-Version in das Wiki-Log.
+
 ## Repository-Struktur
 
 ```text
 boilerplate/                    Kanonische Vorlage für das Zielprojekt
-references/                     Produktidee und OKF-v0.2-Spezifikation
+references/                     Produktidee und OKF-Spezifikationen
 skill/maintain-knowledge-wiki/  Installierbarer Agent-Skill
 ```
 
@@ -186,6 +206,8 @@ Die projektspezifischen Beitrags- und Synchronisationsregeln stehen in
 - **Skill und Boilerplate.** Die eigenen Projektbestandteile stehen unter der
   MIT-Lizenz. Der Lizenztext liegt im Repository und im installierbaren Skill.
   [MIT-Lizenz im Repository](LICENSE) · [MIT-Lizenz im Skill](skill/maintain-knowledge-wiki/references/LICENSE-MIT.txt)
+- **Open Knowledge Format v0.3.** Die Spezifikation stammt aus dem eigenständigen
+  OKF-Repository und wird unter Apache-2.0 mitgeliefert. [Originalspezifikation](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md) · [Apache-2.0-Lizenztext](skill/maintain-knowledge-wiki/references/LICENSE-OKF.md)
 - **Open Knowledge Format v0.2.** Die mitgelieferte Spezifikation stammt aus
   Googles Knowledge Catalog und steht unter Apache-2.0. Das Repository und der
   installierbare Skill enthalten den vollständigen Lizenztext. Die hiesige

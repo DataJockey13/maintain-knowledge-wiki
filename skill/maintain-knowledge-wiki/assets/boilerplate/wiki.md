@@ -148,24 +148,29 @@ automatisch erneut verarbeitet; der Agent meldet sie bei einer entsprechenden
 Migration und verarbeitet sie nur nach Auftrag oder wenn die neue Logik dies
 zwingend erfordert.
 
-## 3. Format: Open Knowledge Format 0.2
+## 3. Format: Open Knowledge Format 0.3
 
 Das Verzeichnis `wiki/` ist ein Knowledge Bundle nach Open Knowledge Format
-(OKF) v0.2. Es besteht aus UTF-8-Markdown-Dateien mit YAML-Frontmatter.
+(OKF) v0.3. Das Format verwendet UTF-8-Markdown und YAML-1.2-Frontmatter.
 
 ### 3.1 Reservierte Dateien
 
 Die Namen `index.md` und `log.md` sind auf jeder Verzeichnisebene reserviert
 und dürfen nicht für Konzeptseiten verwendet werden.
 
-Alle anderen Markdown-Dateien im Bundle sind Konzeptseiten. Jede Konzeptseite
-MUSS:
+Eine andere sichtbare Markdown-Datei ist eine Konzeptseite, wenn sie:
 
-1. mit einem durch `---` begrenzten, parsebaren YAML-Frontmatter beginnen und
-2. dort ein nicht leeres Feld `type` enthalten.
+1. mit einem durch zwei exakte `---`-Zeilen begrenzten YAML-Mapping beginnt und
+2. dort ein nicht leeres Feld `type` enthält.
 
-Unbekannte Frontmatter-Felder und unbekannte `type`-Werte sind zulässig und
-müssen beim Überarbeiten nach Möglichkeit erhalten bleiben.
+Markdown-Begleitdateien ohne `type` sind zulässig. Dateien mit anderen Endungen
+können als Assets verlinkt werden. Dateien und Verzeichnisse mit führendem Punkt
+gehören nicht zum OKF-Bundle.
+
+Frontmatter verwendet das YAML-1.2-Core-Schema ohne doppelte Schlüssel oder
+eigene YAML-Tags. Unbekannte Felder und `type`-Werte sind zulässig. Bewahre
+unbekannte Felder auch in verschachtelten Mappings und lasse unveränderte
+Werte möglichst in ihrer ursprünglichen Schreibweise stehen.
 
 ### 3.2 Konzept-IDs und Dateinamen
 
@@ -225,16 +230,16 @@ Felder:
 - `resource` — optionale kanonische URI des beschriebenen externen oder
   technischen Objekts.
 - `tags` — optionale Liste kurzer, konsistent wiederverwendeter Begriffe.
-- `sources`, `generated`, `verified`, `status` und `stale_after` — siehe
+- `sources`, `generated`, `verified`, `status`, `superseded_by` und `stale_after` — siehe
   folgende Abschnitte.
 
-Zusätzliche domänenspezifische Felder sind erlaubt. Sie SOLLEN nur eingeführt
-werden, wenn sie wiederholt nützlich sind und konsistent gepflegt werden
-können.
+Zusätzliche domänenspezifische Felder sind auf jeder Ebene erlaubt. Benenne neue
+Erweiterungen möglichst `x-<hersteller>-<name>`.
 
 ### 3.4 Inhalt
 
-Der Body ist Standard-Markdown. Aussagekräftige Überschriften, Listen, Tabellen
+Der Body verwendet CommonMark mit GFM-Tabellen und Markdown-Fußnoten.
+Aussagekräftige Überschriften, Listen, Tabellen
 und Codeblöcke sind langen unstrukturierten Texten vorzuziehen. Eine Seite soll
 das Konzept erklären, nicht bloß die Quelle nacherzählen.
 
@@ -310,10 +315,10 @@ Die Quellenliste im Frontmatter ist maßgeblich. Eine zusätzliche pauschale
   bundle-relativer Pfad als `sources[].resource` verwendet werden.
 - Externe Materialien können bei Bedarf unter `references/` als eigene
   Konzepte gespiegelt werden. Dies ist eine Konvention, keine Pflicht.
-- Lokale Quellenpfade bleiben auf die Quelldatei gerichtet; kopierte
-  Zusammenfassungen gelten nicht als Ersatz für den Ursprung. Änderungen an
-  Entscheidungsquellen werden über Manifest und Entscheidungs-Log
-  nachvollziehbar gehalten.
+- Originale außerhalb von `wiki/` sind externe Quellen. Ein OKF-Reader öffnet
+  solche Pfade nicht über das lokale Dateisystem. Der Projektworkflow nutzt
+  `sources/` und das Quellenmanifest direkt. Änderungen an Entscheidungsquellen
+  bleiben über Manifest und Entscheidungs-Log nachvollziehbar.
 
 ## 5. Erzeugung, Verifikation und Vertrauen
 
@@ -329,9 +334,10 @@ generated:
 ```
 
 - `generated.by` ist innerhalb von `generated` verpflichtend.
-- `generated.at` ist ein ISO-8601-Zeitpunkt der letzten inhaltlich
-  wesentlichen Änderung.
-- Reine Formatkorrekturen müssen den Zeitpunkt nicht verändern.
+- `generated.at` bezeichnet die letzte wesentliche inhaltliche Änderung.
+  Formatkorrekturen und reparierte Links zur selben Quelle ändern es nicht.
+- OKF-Zeitstempel unterstützen RFC-3339-Uhrzeiten mit Zeitzonenoffset sowie
+  ein reines Datum, das als Mitternacht UTC gilt.
 - Der Agent MUSS seine tatsächliche Identität verwenden und darf weder eine
   menschliche Prüfung noch einen anderen Produzenten vortäuschen.
 
@@ -347,19 +353,16 @@ verified:
     at: 2026-07-26T02:00:00Z
 ```
 
-Eine einzelne Zuordnung ohne Listenschreibweise ist zulässig und wird wie eine
-Liste mit einem Element behandelt. Der Agent darf vorhandene
-Verifikationsereignisse nicht als weiterhin gültig darstellen, wenn eine
-inhaltliche Änderung die geprüfte Aussage betrifft. Er löscht historische
-Ereignisse nicht blind, sondern kennzeichnet den erneuten Prüfbedarf sichtbar;
-falls das Projekt keine Historisierung dafür vorsieht, entfernt er die durch
-die Änderung ungültig gewordene aktuelle Verifikation.
+Ein Prüfereignis braucht `by` und `at`. Eine einzelne Zuordnung entspricht
+einer Liste mit einem Element. Eine Prüfung ist aktuell, wenn ihr `at`
+gleich `generated.at` oder jünger ist. Fehlt `generated`, zählen alle gültigen
+Prüfereignisse als aktuell. Ältere Prüfereignisse bleiben als Historie erhalten.
 
-Vertrauensstufen werden ausschließlich aus `verified` abgeleitet:
+Vertrauensstufen ergeben sich aus den aktuellen Prüfereignissen:
 
-- kein `verified` → **unverified**,
-- ausschließlich nicht-menschliche Prüfer → **machine-confirmed**,
-- mindestens ein `human:<id>` → **human-reviewed**.
+- keine aktuelle Prüfung → **unverified**,
+- ausschließlich aktuelle Prüfungen durch nicht-menschliche Akteure → **machine-confirmed**,
+- mindestens eine aktuelle Prüfung durch `human:<id>` → **human-reviewed**.
 
 Diese Stufen sind Hinweise, keine Zugriffskontrolle. Fehlende
 Vertrauensmetadaten machen eine Seite nicht ungültig.
@@ -368,6 +371,7 @@ Vertrauensmetadaten machen eine Seite nicht ungültig.
 
 - Agenten und Werkzeuge: `<producer>/<version>`
 - Menschen: `human:<id>`
+- Teams: `team:<id>`
 - automatisierte Prozesse: `process:<id>`
 
 Nur eine tatsächlich von einem Menschen durchgeführte Prüfung darf mit
@@ -387,18 +391,28 @@ Zulässige Statuswerte:
 - `deprecated` — nicht mehr aktuell, bleibt aber für Links und Historie
   erhalten.
 
-`stale_after` ist optional und enthält ein absolutes Datum im Format
-`YYYY-MM-DD`. Eine Seite ist ab diesem Datum veraltet. Der Agent MUSS veraltete
-Information bei Antworten kenntlich machen und soll sie bei einer Pflegeaufgabe
-gegen die Quellen prüfen. `deprecated` ist nicht gleichbedeutend mit Löschen:
-Die Seite soll auf ihren Nachfolger verweisen.
+Unbekannte Statuswerte bleiben erhalten. Bei einer Abfrage nach aktuellem
+Wissen werden solche Seiten ausgeblendet.
+
+`stale_after` bezeichnet einen absoluten Zeitpunkt als RFC-3339-Zeitstempel
+mit Offset oder als Datum ab Mitternacht UTC. Ab diesem Zeitpunkt ist die
+Seite veraltet. Ein ungültiger Wert wird als solcher gemeldet. Der Agent soll
+veraltete Informationen gegen die Quellen prüfen und bei Antworten kennzeichnen.
+
+Wenn ein abgelöstes Konzept einen Nachfolger hat, setze `status: deprecated`
+und `superseded_by` auf dessen Pfad. Beim Verschieben kann eine kurze abgelöste
+Konzeptseite am alten Pfad eingehende Links erhalten.
 
 ## 7. Verlinkung und Navigation
 
 ### 7.1 Links
 
-Standard-Markdown-Links verbinden Konzepte. Empfohlen sind bundle-relative
-Links, da sie gegenüber Verschiebungen der Quellseite stabiler sind:
+Ein Pfad mit führendem `/` beginnt an der Bundle-Wurzel `wiki/`. Ein Pfad ohne
+führenden `/` beginnt im Verzeichnis der Datei, die ihn enthält. Das gilt für
+Markdown-Links und die OKF-Pfadfelder `resource`, `sources[].resource`,
+`computation`, `executor.resource`, `attester.resource` und `superseded_by`.
+Pfade sind URI-Referenzen mit beachteter Groß- und Kleinschreibung. Leerzeichen
+werden als `%20` kodiert. Ziele außerhalb des Bundles sind externe Verweise.
 
 ```markdown
 Siehe [Kunden](/entities/customers.md).
@@ -420,11 +434,13 @@ Der Root-Index SOLL vorhanden und aktuell sein. Unterverzeichnisse mit mehreren
 Konzepten SOLLEN einen eigenen Index erhalten, sobald dies die Navigation
 verbessert.
 
-Nur der Root-Index darf Frontmatter tragen:
+Der Root-Index darf Frontmatter mit `okf_version` und bei Bedarf `title`,
+`description`, `license` und Erweiterungen tragen. Bewahre sein Frontmatter
+beim Regenerieren vollständig:
 
 ```yaml
 ---
-okf_version: "0.2"
+okf_version: "0.3"
 ---
 ```
 
@@ -437,7 +453,7 @@ Der Body gruppiert Einträge nach sinnvollen Kategorien:
 
 # Sources
 
-* [Source title](sources/source-title.md) - Inhalt und Relevanz der Quelle.
+* [Source title](references/source-title.md) - Inhalt und Relevanz der Quelle.
 ```
 
 Index-Einträge übernehmen nach Möglichkeit `title` und `description` der
@@ -447,14 +463,14 @@ Verschiebung, Umbenennung, Deprecation oder wesentlichen Änderung.
 ### 7.3 `log.md`
 
 Das Root-`log.md` ist ein chronologisches, append-only Änderungsprotokoll mit
-dem neuesten Datum zuerst:
+dem neuesten Datum zuerst. `log.md` hat auf jeder Ebene keinen Frontmatter-Block:
 
 ```markdown
 # Wiki Update Log
 
 ## 2026-07-25
 
-* **Ingest**: Quelle [Titel](/sources/titel.md) aufgenommen und betroffene
+* **Ingest**: Quelle [Titel](/references/titel.md) aufgenommen und betroffene
   Konzepte aktualisiert.
 * **Update**: [Konzept](/concepts/konzept.md) anhand neuer Erkenntnisse
   überarbeitet.
@@ -713,19 +729,19 @@ parameters:
     type: integer
     required: true
 executor:
-  resource: references/skills/run-on-bq.md
+  resource: /references/skills/run-on-bq.md
   receipt: [job_id, executed_sql, result]
 attester:
-  resource: references/attesters/sql-equality.py
+  resource: /references/attesters/sql-equality.py
 ---
 ```
 
 - `runtime` ist für diesen Typ verpflichtend und bestimmt
   Ausführungsumgebung und Parametersemantik.
-- `parameters` enthält ausschließlich die benannten, typisierten Werte, die
-  ein Agent einsetzen darf.
+- `parameters` enthält die erlaubten Parameter. Jeder Eintrag braucht `name`
+  und `type`. `required` ist optional und hat den Standardwert `false`.
 - `computation` kann auf eine separate Datei zeigen. Fehlt es, steht die
-  Berechnung in genau einem Codeblock unter `# Computation`.
+  Berechnung in einem Codeblock direkt unter `# Computation`.
 - `executor.resource` beschreibt oder implementiert die Ausführung;
   `executor.receipt` legt die zurückzugebenden Nachweisfelder fest.
 - `attester.resource` verweist auf deterministischen, LLM-freien Prüfcode,
@@ -741,22 +757,22 @@ und einzelne Ausführung sind getrennt:
   autorisierte, gebundene Berechnung ausgeführt wurde und das angezeigte
   Ergebnis dem Receipt entspricht.
 
-Fehlgeschlagene Attestierung MUSS sichtbar gemacht werden; ihr Ergebnis darf
-nicht als bestätigt ausgegeben werden. Ab `stale_after` muss mindestens
-gewarnt werden.
+Eine Attestierung setzt `runtime` und `attester` voraus. Mache eine
+fehlgeschlagene Attestierung sichtbar. Warne ab `stale_after` vor veraltetem
+Wissen.
 
 ## 11. Konformität und Validierung
 
-Ein Bundle ist OKF-v0.2-konform, wenn:
+Ein Bundle ist OKF-v0.3-konform, wenn:
 
-1. jede nicht reservierte Markdown-Datei parsebares YAML-Frontmatter besitzt,
-2. jedes Frontmatter ein nicht leeres `type` enthält und
-3. vorhandene `index.md`- und `log.md`-Dateien ihren jeweiligen
+1. jedes vorhandene Frontmatter einer sichtbaren Markdown-Datei ein gültiges
+   YAML-Mapping ist und
+2. vorhandene `index.md`- und `log.md`-Dateien ihren jeweiligen
    Strukturregeln folgen.
 
-Optionale Felder, unbekannte Typen, Erweiterungsfelder, fehlende Indizes und
-defekte Links dürfen einen Consumer nicht zum vollständigen Abbruch zwingen.
-Produzenten sollen diese Qualitätsmängel trotzdem vermeiden oder melden.
+Defekte Links, fehlende Indizes und Markdown ohne Konzepttyp sind mögliche
+Hinweise bei der Qualitätsprüfung. Erweiterungsfelder und unbekannte Typen
+sind zulässig.
 
 Nach jeder schreibenden Wiki-Aufgabe prüft der Agent mindestens:
 

@@ -14,7 +14,7 @@ from pathlib import Path
 INITIALIZED_LOG_RE = re.compile(
     r"# Wiki Update Log\n\n"
     r"## \d{4}-\d{2}-\d{2}\n\n"
-    r"\* \*\*Initialization\*\*: Wissensdatenbank nach OKF v0\.2 initialisiert\.\n?"
+    r"\* \*\*Initialization\*\*: Wissensdatenbank nach OKF v0\.[23] initialisiert\.\n?"
 )
 MANIFEST_RELATIVE_PATH = Path("wiki/.source-manifest.json")
 REQUIRED_DIRECTORIES = (Path("sources"), Path("sources/decisions"))
@@ -242,7 +242,7 @@ def main() -> int:
         log_path.write_text(
             "# Wiki Update Log\n\n"
             f"## {date.today().isoformat()}\n\n"
-            "* **Initialization**: Wissensdatenbank nach OKF v0.2 initialisiert.\n",
+            "* **Initialization**: Wissensdatenbank nach OKF v0.3 initialisiert.\n",
             encoding="utf-8",
         )
 

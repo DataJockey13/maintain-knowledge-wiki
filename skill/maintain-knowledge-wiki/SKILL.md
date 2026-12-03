@@ -1,6 +1,6 @@
 ---
 name: maintain-knowledge-wiki
-description: Initialize, operate, and improve a persistent agent-managed Markdown knowledge wiki using OKF v0.2. Use when Codex needs to create a project wiki, ingest or semantically prune sources, integrate or correct a project decision, answer from the wiki, store a durable synthesis, or maintain indexes, provenance, and wiki health. Trigger for German or English requests about Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung, Entscheidungsdokumentation, knowledge bases, source cleanup, or wiki maintenance.
+description: Initialize and maintain persistent Markdown knowledge wikis using OKF 0.3, work with existing OKF 0.2 wikis, or migrate them to 0.3. Use for Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung, Entscheidungsdokumentation, and knowledge wiki queries, provenance, or maintenance.
 ---
 
 # Maintain Knowledge Wiki
@@ -59,8 +59,13 @@ to the instruction file.
 
 ## Route the task
 
+- **Detect format**: Read `okf_version` from the bundle root `index.md` before
+  resolving paths or writing concepts. New wikis use `"0.3"`. For a `"0.2"`
+  wiki, use its existing path conventions and offer the optional migration once
+  per conversation. If the version is absent, allow the legacy path fallback.
 - **Initialize**: Copy the boilerplate, inspect existing project conventions,
   then adapt paths or domain-specific types only when necessary.
+- **Migrate**: Follow [Migrate an existing wiki](#migrate-an-existing-wiki).
 - **Ingest**: Read the complete source, identify affected concepts, integrate
   claims and relationships, update provenance, indexes, log, and source
   manifest, then lint.
@@ -220,6 +225,9 @@ python3 <skill-directory>/scripts/source_manifest.py status <project-root>
 python3 <skill-directory>/scripts/lint_wiki.py <project-root>/wiki
 ```
 
+The linter and migrator use `ruamel.yaml>=0.18.16,<0.19`. Use
+`uv run --script <script> ...` if the Python environment lacks that package.
+
 Treat the script as a structural baseline, not a semantic proof. Also inspect:
 
 - conflicting or stale claims,
@@ -235,17 +243,47 @@ Treat the script as a structural baseline, not a semantic proof. Also inspect:
 Fix safe mechanical issues within an authorized maintenance task. Report
 ambiguous semantic changes rather than guessing.
 
-## Apply OKF v0.2
+## Apply the bundle's OKF version
 
-Read `references/okf-v0.2.md` when initializing or changing the schema,
-validating conformance, handling trust/provenance/lifecycle edge cases, or
-working with Attested Computations. Do not load the full reference for a simple
-query when the local `wiki.md` already answers the question.
+Use `references/okf-v0.3.md` for 0.3 and `references/okf-v0.2.md` for legacy
+rules when working on schema, conformance, trust, lifecycle, or attestation.
+Use local `wiki.md` for project-specific conventions.
 
-At minimum, require parseable YAML frontmatter and a non-empty `type` on each
-concept page. Reserve `index.md` and `log.md`. Preserve unknown fields and
-types. Prefer bundle-relative Markdown links and keep provenance distinct from
-ordinary relationships.
+- In both versions, `/` starts at the wiki bundle root and `./` or `../` starts
+  at the containing file. Standard Markdown links without `/` remain relative
+  to the file. For a new metadata reference to a bundle-root path, include `/`.
+- In 0.3, other relative metadata paths are file-relative. In 0.2, a bare path
+  like `references/source.md` can name a legacy bundle-root target. Check the
+  written project convention and targets. If the file-relative target is
+  missing, use the bundle-root target when it exists. If both point to different
+  files and the project gives no answer, report the ambiguity.
+- Keep references outside the bundle external when reading OKF paths. Use the
+  separate project source workflow for `sources/`.
+- Preserve unknown fields and root-index frontmatter. Keep earlier `verified`
+  events as history and flag reviews predating the last substantive change.
+  For 0.3, calculate trust from events at or after `generated.at`, or all valid
+  events if `generated` is absent.
+- When a deprecated concept has `superseded_by`, follow it to find the current
+  concept. The skill can read this field in both versions.
+
+## Migrate an existing wiki
+
+Preview a declared 0.2 bundle with:
+
+```bash
+python3 <skill-directory>/scripts/migrate_wiki.py <project-root>
+```
+
+The preview reports legacy path rewrites and ambiguous targets. Resolve those
+targets with the user or reliable project evidence. The preview also flags a
+stock `wiki.md` replacement or a custom policy that needs review. Before
+applying a migration that changes `wiki.md`, get the project's required
+authorization for that file and the specific rule changes. Preserve custom
+rules and use `--policy-reviewed` after confirming they support 0.3.
+
+Apply only on explicit migration request. Rerun with `--apply`, then lint and
+check the diff. The migration writes `okf_version: "0.3"` to the root index
+and records the date and Skill version in `wiki/log.md`.
 
 ## Verify every write
 
