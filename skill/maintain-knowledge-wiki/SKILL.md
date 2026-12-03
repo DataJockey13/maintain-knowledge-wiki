@@ -30,33 +30,23 @@ If no local wiki policy exists, initialize one with:
 python3 <skill-directory>/scripts/init_wiki.py <project-root>
 ```
 
-The initializer installs the bundled `AGENTS.md` when the target project has
-none. Pass `--skip-agent-config` when the user requests initialization without
-it. If an `AGENTS.md` already exists, preserve it and continue initializing the
-wiki. Tell the user when the initializer kept their existing file. During setup,
-edit that file only on an explicit request naming the file and concrete change.
-Use `--force` only when the user explicitly requests replacement of conflicting
-wiki boilerplate files.
+During initialization, the script checks the project's `AGENTS.md` and
+`CLAUDE.md`, including `.claude/CLAUDE.md`. It appends a short instruction to
+consult `wiki.md` and `wiki/index.md` wherever the wiki reference is missing. A
+`CLAUDE.md` that imports an `AGENTS.md` with the reference already has access to
+it. If no project instruction file exists, the script installs the bundled
+`AGENTS.md`. Report the resulting changes. Use `--skip-agent-config` when the
+user wants initialization without creating or updating project instructions.
+Use `--force` only for explicitly requested replacement of conflicting wiki
+boilerplate files.
 
 After successful initialization, show the initializer's concise quick-start
 guidance so the user knows where sources belong and which wiki tasks to request.
 Do not expand it unless the user asks for more detail.
 
-### Connect the wiki to project instructions
-
-After initialization, check whether the instructions loaded by the target agent
-direct it to use `wiki.md` and `wiki/index.md` for project work. Check `AGENTS.md`
-for Codex and any applicable `CLAUDE.md` for Claude Code. If a `CLAUDE.md` already
-imports an `AGENTS.md` that directs the agent to the wiki, that covers Claude
-Code too. Use paths relative to the instruction file when proposing a reference.
-
-If the link is missing, name the affected file and offer one short instruction
-to consult the wiki for project questions and changes, read `wiki.md` for wiki
-rules, and start at `wiki/index.md`. Add it only when the user explicitly names
-the file and requests the change. Preserve existing instructions and reuse an
-equivalent reference if present. Honor a request to leave agent instructions
-as-is. Apply the same procedure when the user asks to connect an already
-initialized wiki to the project's instructions.
+If the user asks to connect an existing wiki to project instructions, apply the
+same reference rules and preserve the existing wiki contents. Use paths relative
+to the instruction file.
 
 ## Route the task
 

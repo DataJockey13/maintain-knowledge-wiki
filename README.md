@@ -89,7 +89,6 @@ Nutze $maintain-knowledge-wiki, um das Wiki zu prüfen und zu pflegen.
 Das initialisierte Zielprojekt enthält standardmäßig:
 
 ```text
-AGENTS.md
 wiki.md
 sources/
   decisions/
@@ -99,21 +98,16 @@ wiki/
   log.md
 ```
 
-Bei der Initialisierung wird die mitgelieferte `AGENTS.md` angelegt, wenn sie
-im Zielprojekt fehlt. Wer sie auslassen möchte, etwa über einen Hermes-Dialog,
-kann den Skill mit der Initialisierung ohne `AGENTS.md` beauftragen. Das
-Initialisierungsskript verwendet dafür `--skip-agent-config`.
+Bei der Initialisierung prüft der Skill vorhandene `AGENTS.md` und `CLAUDE.md`,
+auch unter `.claude/CLAUDE.md`. Fehlt der Wiki-Hinweis, ergänzt er automatisch
+einen kurzen Abschnitt mit Links zu `wiki.md` und `wiki/index.md`. Bestehende
+Anweisungen bleiben erhalten. Importiert `CLAUDE.md` bereits eine `AGENTS.md`
+mit Wiki-Hinweis, genügt dieser Verweis für Claude Code.
 
-Eine vorhandene `AGENTS.md` bleibt erhalten. In diesem Fall richtet der Skill
-das Wiki weiter ein und meldet, dass er die vorhandene Datei beibehalten hat.
-`--force` erlaubt nur das Überschreiben abweichender Wiki-Boilerplate-Dateien.
-
-Damit der Agent das Wiki bei Projektarbeit findet, prüft der Skill den Verweis
-in der maßgeblichen Projektanweisung. Für Codex ist das in der Regel `AGENTS.md`,
-für Claude Code bei vorhandener `CLAUDE.md` diese Datei. Fehlt der Verweis,
-schlägt der Skill einen kurzen Hinweis auf `wiki.md` und `wiki/index.md` vor.
-Auf ausdrücklichen Auftrag ergänzt er ihn in der benannten Datei. Ein vorhandener
-Import aus `CLAUDE.md`, der die Wiki-Anweisung bereits einbindet, genügt.
+Gibt es keine dieser Projektanweisungen, installiert der Skill die mitgelieferte
+`AGENTS.md`. Mit `--skip-agent-config` lässt er das Anlegen und Ergänzen von
+Projektanweisungen aus. `--force` erlaubt nur das Überschreiben abweichender
+Wiki-Boilerplate-Dateien.
 
 ## Repository-Struktur
 

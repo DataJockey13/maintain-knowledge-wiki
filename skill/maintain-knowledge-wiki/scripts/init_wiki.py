@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import os
 import re
 import shutil
 from datetime import date
@@ -18,6 +19,16 @@ INITIALIZED_LOG_RE = re.compile(
 MANIFEST_RELATIVE_PATH = Path("wiki/.source-manifest.json")
 REQUIRED_DIRECTORIES = (Path("sources"), Path("sources/decisions"))
 AGENT_CONFIG_RELATIVE_PATH = Path("AGENTS.md")
+PROJECT_AGENT_CONFIG_NAMES = frozenset({"agents.md", "claude.md"})
+WIKI_REFERENCE_RE = re.compile(
+    r"(?<![\w/.-])(?:\.{1,2}/)?wiki(?:\.md|/index\.md)(?![\w/.-])"
+)
+AGENTS_IMPORT_RE = re.compile(r"(?<!\S)@(?:\.{1,2}/)?AGENTS\.md(?=\s|$)", re.IGNORECASE)
+MARKDOWN_EXAMPLE_RE = re.compile(
+    r"<!--.*?-->|^[ \t]{0,3}(?P<fence>`{3,}|~{3,})[^\n]*\n.*?"
+    r"^[ \t]{0,3}(?P=fence)[`~]*[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
 PROTECTED_AGENT_CONFIG_FILENAMES = frozenset(
     {"agents.md", "claude.md", "soul.md", ".cursorrules", ".clinerules"}
 )
@@ -38,7 +49,7 @@ def parse_args() -> argparse.Namespace:
     agent_config.add_argument(
         "--skip-agent-config",
         action="store_true",
-        help="Skip installation of the bundled AGENTS.md",
+        help="Skip creating or updating project agent instructions",
     )
     agent_config.add_argument(
         "--include-agent-config",
@@ -74,18 +85,98 @@ def template_files(template_root: Path) -> list[tuple[Path, Path]]:
     return sorted(files, key=lambda item: item[1])
 
 
-def install_agent_config(project_root: Path, contents: bytes) -> bool:
-    target = project_root / AGENT_CONFIG_RELATIVE_PATH
-    if any(
-        entry.name.casefold() == target.name.casefold() for entry in project_root.iterdir()
-    ):
-        return False
-    try:
-        with target.open("xb") as config:
-            config.write(contents)
-    except FileExistsError:
-        return False
-    return True
+def project_agent_configs(project_root: Path) -> list[Path]:
+    configs = sorted(
+        path for path in project_root.iterdir()
+        if path.name.casefold() in PROJECT_AGENT_CONFIG_NAMES
+    )
+    claude_dir = project_root / ".claude"
+    if claude_dir.is_dir() and not claude_dir.is_symlink():
+        configs.extend(sorted(
+            path for path in claude_dir.iterdir() if path.name.casefold() == "claude.md"
+        ))
+    return configs
+
+
+def add_wiki_reference(path: Path, project_root: Path, linked_configs: set[Path]) -> str:
+    label = path.relative_to(project_root).as_posix()
+    if path.is_symlink() or not path.is_file():
+        return f"- {label} ausgelassen (keine reguläre Projektdatei)."
+
+    def open_existing(filename: str, flags: int) -> int:
+        return os.open(filename, flags | getattr(os, "O_NOFOLLOW", 0))
+
+    with open(path, "r+b", opener=open_existing) as config:
+        # Closing the file releases the lock, including on an early return.
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(config.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(config, fcntl.LOCK_EX)
+
+        contents = config.read()
+        try:
+            text = contents.decode("utf-8")
+        except UnicodeDecodeError:
+            return f"- {label} ausgelassen (Datei ist nicht als UTF-8 kodiert)."
+
+        active_text = MARKDOWN_EXAMPLE_RE.sub("", text.replace("\r\n", "\n"))
+        if WIKI_REFERENCE_RE.search(active_text):
+            linked_configs.add(path)
+            return f"- {label} verweist bereits auf das Projektwiki."
+
+        if path.name.casefold() == "claude.md":
+            for match in AGENTS_IMPORT_RE.finditer(active_text):
+                imported = Path(os.path.abspath(path.parent / match[0][1:]))
+                if imported in linked_configs:
+                    return f"- {label} bindet den Wiki-Hinweis über AGENTS.md ein."
+
+        wiki_path = Path(os.path.relpath(project_root, path.parent)).as_posix()
+        newline = "\r\n" if b"\r\n" in contents else "\n"
+        separator = ""
+        if contents and not contents.endswith((newline * 2).encode()):
+            separator = newline if contents.endswith(newline.encode()) else newline * 2
+        note = newline.join((
+            "## Projektwiki",
+            "",
+            "Nutze bei projektbezogenen Fragen und Änderungen das Projektwiki.",
+            f"Lies dazu [{wiki_path}/wiki.md]({wiki_path}/wiki.md) und beginne beim "
+            f"[Wiki-Index]({wiki_path}/wiki/index.md).",
+            "",
+        ))
+        config.write((separator + note).encode("utf-8"))
+        linked_configs.add(path)
+        return f"- Wiki-Hinweis in {label} ergänzt."
+
+
+def configure_wiki_access(project_root: Path, contents: bytes) -> tuple[bool, list[str]]:
+    configs = project_agent_configs(project_root)
+    if not configs:
+        try:
+            with (project_root / AGENT_CONFIG_RELATIVE_PATH).open("xb") as config:
+                config.write(contents)
+        except FileExistsError:
+            configs = project_agent_configs(project_root)
+        else:
+            return True, ["- AGENTS.md aus der Boilerplate installiert."]
+
+    # Process AGENTS.md first so an existing Claude import can reuse its reference.
+    configs.sort(key=lambda path: path.name.casefold())
+    linked_configs: set[Path] = set()
+    messages = []
+    for path in configs:
+        try:
+            messages.append(add_wiki_reference(path, project_root, linked_configs))
+        except OSError as error:
+            label = path.relative_to(project_root).as_posix()
+            messages.append(
+                f"- Wiki-Hinweis in {label} konnte nicht geprüft oder ergänzt werden "
+                f"({error.strerror})."
+            )
+    return False, messages
 
 
 def matches_template_or_initialized_log(
@@ -156,13 +247,12 @@ def main() -> int:
         )
 
     if agent_config_contents is None:
-        agent_config_status = "- AGENTS.md wurde auf Wunsch ausgelassen."
-    elif install_agent_config(project_root, agent_config_contents):
-        created += 1
-        agent_config_status = "- AGENTS.md aus der Boilerplate installiert."
+        agent_config_status = ["- Projektanweisungen wurden auf Wunsch ausgelassen."]
     else:
-        unchanged += 1
-        agent_config_status = "- Vorhandene AGENTS.md beibehalten."
+        config_created, agent_config_status = configure_wiki_access(
+            project_root, agent_config_contents
+        )
+        created += int(config_created)
 
     print(
         f"Initialized {project_root}: "
@@ -176,7 +266,8 @@ def main() -> int:
         "Entscheidungen festzuhalten.\n"
         "- Der Skill pflegt `wiki/`, Provenienz, Index, Log und Quellenstatus."
     )
-    print(agent_config_status)
+    for status in agent_config_status:
+        print(status)
     return 0
 
 
