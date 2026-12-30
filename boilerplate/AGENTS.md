@@ -30,19 +30,25 @@ Bei einem Widerspruch zwischen allgemeinen Projektgewohnheiten und `wiki.md`
 hat `wiki.md` für Wiki-Arbeit Vorrang. Direkte Anweisungen des Benutzers haben
 weiterhin Vorrang vor beiden Dateien.
 
-## Entscheidungen dauerhaft festhalten
+## Projektwissen und Entscheidungen dauerhaft festhalten
 
-Wenn der Benutzer im Verlauf der Arbeit eine Entscheidung trifft oder eine
-bestehende Entscheidung korrigiert, MUSS der Agent sie ohne zusätzlichen
-Speicherauftrag dauerhaft festhalten:
+Sobald im Gespräch neues oder korrigiertes Projektwissen entsteht, MUSS der
+Agent es ohne zusätzlichen Speicherauftrag gemäß [wiki.md](./wiki.md) im
+selben Arbeitsgang integrieren. Das gilt auch während der Planung.
 
+- Fachliche Details, Ideen, Entwürfe und offene Fragen unter
+  `sources/knowledge/` thematisch in Markdown-Dateien einarbeiten und
+  vorhandene Themen fortschreiben.
+  Wissensstand und Herkunft kenntlich machen, geklärte Punkte nachführen und
+  über Inhaltsverzeichnisse und das kompakte Wiki zugänglich halten.
+  Keine Gesprächsprotokolle anlegen. Reine Auskünfte bleiben schreibfrei.
 - Fachliche, technische, organisatorische und sonstige projektbezogene
-  Entscheidungen werden unter `sources/decisions/` im höchsten benötigten
-  Detailgrad verwaltet und gemäß `wiki.md` in den Wissensbestand integriert.
-- Der Agent darf ausschließlich in diesem Quellenbereich Dateien anlegen,
-  ändern oder löschen und protokolliert jede Entscheidung, Änderung oder
-  Rücknahme knapp in `sources/decisions/log.md`. Dieses Log bleibt abgesehen
-  von sachlichen Korrekturen append-only.
+  Entscheidungen werden zusätzlich unter `sources/decisions/` im höchsten
+  benötigten Detailgrad verwaltet. Jede Entscheidung, Änderung oder Rücknahme
+  knapp in `sources/decisions/log.md` protokollieren. Dieses Log bleibt
+  abgesehen von sachlichen Korrekturen append-only.
+- Nur in diesen beiden Quellenbereichen darf der Agent Dateien gemäß
+  `wiki.md` pflegen. Gewöhnliche Rohquellen bleiben geschützt.
 - Entscheidungen über die allgemeine Arbeitsweise des Agenten, die
   Wiki-Regeln oder andere persistente Steuerung werden nicht automatisch
   festgehalten. Die betreffenden Steuerdateien bleiben schreibgeschützt, außer
@@ -85,8 +91,8 @@ Installationen im Arbeitsergebnis knapp benennen.
   ändern, die für die aktuelle Aufgabe erforderlich sind.
 - Gewöhnliche Quellen nur im Rahmen einer ausdrücklich beauftragten
   Quellenbereinigung löschen und nur, wenn ihr vollständiger relevanter
-  Informationsgehalt durch verbleibende Quellen abgedeckt ist. Quelleninhalte
-  nicht umschreiben.
+  Informationsgehalt durch verbleibende Quellen abgedeckt ist. Inhalte
+  gewöhnlicher Rohquellen nicht umschreiben.
 - Vor Änderungen den relevanten Bestand lesen und vorhandene Konventionen
   fortführen.
 - Quellen und daraus abgeleitetes Wissen klar voneinander trennen.

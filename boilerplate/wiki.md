@@ -2,12 +2,11 @@
 
 ## 1. Zweck und Grundidee
 
-Das Wiki ist eine persistente, von Agenten gepflegte Abstraktions- und
-Wissensschicht zwischen den detaillierten Quellen und dem Benutzer. Es ist
-kein bloßer Dateikatalog:
-Neue Informationen werden in den vorhandenen Wissensbestand integriert,
-verlinkt, mit bestehenden Aussagen abgeglichen und bei Bedarf zu einer
-weiterentwickelten Synthese verdichtet.
+Das Wiki bietet einen kompakten, vernetzten Zugang zum Projektwissen. Es
+erklärt Zusammenhänge und führt bei Bedarf direkt zu den Einzelheiten.
+Fachwissen aus Gesprächen wird automatisch unter `sources/knowledge/` in die
+vorhandenen Themen eingearbeitet. Der Detailbestand soll eine Fortsetzung der
+Arbeit ohne den ursprünglichen Chat ermöglichen.
 
 Der Benutzer kuratiert Quellen, setzt Schwerpunkte und stellt Fragen. Der Agent
 übernimmt das Lesen, Zusammenfassen, Strukturieren, Verlinken, Aktualisieren und
@@ -29,8 +28,10 @@ Das Wiki MUSS:
 1. **Quellen** enthalten den höchsten verfügbaren Detailgrad. Gewöhnliche
    Rohquellen werden inhaltlich nicht verändert. Sie dürfen nur bei einer
    ausdrücklich beauftragten Quellenbereinigung und nach vollständigem
-   Redundanznachweis gelöscht werden. Entscheidungsquellen unter
-   `sources/decisions/` werden vom Agenten angelegt, geändert oder gelöscht.
+   Redundanznachweis gelöscht werden. Der Agent pflegt zwei Bereiche selbst.
+   `sources/knowledge/` beschreibt den fachlichen Stand einschließlich
+   noch unfertiger Überlegungen. `sources/decisions/` dokumentiert verbindliche
+   Entscheidungen, ihre Gründe und Änderungen.
 2. **Wiki** enthält die vom Agenten erzeugten und gepflegten Markdown-Seiten.
    Der Agent darf diese Schicht im Rahmen der aktuellen Aufgabe bearbeiten.
 3. **Anweisungen** bestehen aus den anwendbaren Projekt- und
@@ -46,12 +47,16 @@ Sofern das Zielprojekt keine andere Struktur vorgibt, gelten:
 
 ```text
 sources/                 # detaillierte Quellen
+  knowledge/             # thematisch integriertes Gesprächswissen
+    index.md              # Inhaltsverzeichnis der Themen und Unterordner
+    <thema>.md
+    <bereich>/            # nach Bedarf, mit eigenem index.md
   decisions/             # vom Agenten verwaltete Entscheidungsquellen
     log.md                # knappes Entscheidungsprotokoll
 wiki/                    # Knowledge Bundle
   index.md               # Inhaltskatalog
   log.md                 # chronologisches Änderungsprotokoll
-  .source-manifest.json  # Verarbeitungszustand der Rohquellen
+  .source-manifest.json  # Verarbeitungszustand aller Quellen
   <gruppe>/
     index.md              # optionaler lokaler Katalog
     <konzept>.md
@@ -66,6 +71,10 @@ nicht zum Dateisystem.
 
 - Inhalte gewöhnlicher Rohquellen sind unveränderlich. Eine gewöhnliche Quelle
   darf nur im Bereinigungsablauf aus Abschnitt 8.5 gelöscht werden.
+- Unter `sources/knowledge/` legt der Agent Themen und Inhaltsverzeichnisse
+  an und entwickelt sie gemäß Abschnitt 8.4 weiter. Beim Umordnen oder
+  Zusammenführen darf ein bisheriger Pfad erst entfallen, wenn alle
+  fachlichen Inhalte übernommen und die Verweise nachgeführt sind.
 - Unter `sources/decisions/` darf der Agent Entscheidungsquellen anlegen,
   ändern und löschen. Die Struktur richtet sich nach dem Projektkontext und
   bleibt so klein wie sinnvoll.
@@ -75,8 +84,8 @@ nicht zum Dateisystem.
   Handlungszusammenfassung im Imperativ ohne abschließenden Punkt, zum Beispiel
   `SQLite durch PostgreSQL ersetzen`. Dieses Log bleibt abgesehen von
   sachlichen Korrekturen append-only und wird nicht gelöscht.
-- Wiki-Seiten sind vom Agenten verwaltet; manuelle Änderungen des Benutzers
-  werden dennoch als absichtlich behandelt und nicht ohne Grund überschrieben.
+- Manuelle Änderungen des Benutzers in Wissensdateien, Entscheidungsquellen
+  und Wiki-Seiten als absichtlich behandeln und erhalten.
 - Eine Änderung MUSS den gesamten betroffenen Wissenszusammenhang
   berücksichtigen, nicht nur eine einzelne Seite.
 - Unbelegte Details dürfen nicht ergänzt werden.
@@ -88,8 +97,11 @@ nicht zum Dateisystem.
 ### 2.4 Quellenmanifest
 
 `wiki/.source-manifest.json` hält fest, welche Dateien aus `sources/` bereits
-mit welchem Inhalt verarbeitet wurden. Das Manifest wird mit dem Wiki in Git
-versioniert, damit alle Beteiligten denselben Verarbeitungsstand verwenden.
+mit welchem Inhalt verarbeitet wurden. Das umfasst auch die Wissensdateien
+und ihre Inhaltsverzeichnisse sowie Entscheidungsquellen und Entscheidungslog.
+Die Vollständigkeit gegenüber dem Gespräch muss der Agent gesondert prüfen.
+Das Manifest wird mit dem Wiki in Git versioniert, damit alle Beteiligten
+denselben Verarbeitungsstand verwenden.
 Es ist Betriebsmetadatum und keine OKF-Konzeptseite; es wird nicht in
 `index.md` aufgenommen.
 
@@ -132,8 +144,10 @@ Wiki-Aktualisierung als `removed` bestätigt werden. Bei gewöhnlichen Quellen
 setzt dies eine ausdrücklich beauftragte Bereinigung und einen vollständigen
 Redundanznachweis voraus; andernfalls bleiben sie `missing`.
 
-Nach der vollständigen Verarbeitung einer absichtlich gelöschten
-Entscheidungsquelle wird sie bestätigt mit:
+Bei verschobenen oder zusammengeführten Wissensdateien erst die Nachfolger
+verarbeiten und dann die alten Pfade mit Begründung und Ersatzpfaden
+bestätigen. Der gleiche Befehl gilt für absichtlich gelöschte
+Entscheidungsquellen, dort bei Bedarf ohne `--replacement`.
 
 ```bash
 python3 <skill-directory>/scripts/source_manifest.py \
@@ -315,10 +329,12 @@ Die Quellenliste im Frontmatter ist maßgeblich. Eine zusätzliche pauschale
   bundle-relativer Pfad als `sources[].resource` verwendet werden.
 - Externe Materialien können bei Bedarf unter `references/` als eigene
   Konzepte gespiegelt werden. Dies ist eine Konvention, keine Pflicht.
-- Originale außerhalb von `wiki/` sind externe Quellen. Ein OKF-Reader öffnet
+- Dateien außerhalb von `wiki/` sind externe Quellen. Ein OKF-Reader öffnet
   solche Pfade nicht über das lokale Dateisystem. Der Projektworkflow nutzt
-  `sources/` und das Quellenmanifest direkt. Änderungen an Entscheidungsquellen
-  bleiben über Manifest und Entscheidungs-Log nachvollziehbar.
+  `sources/` und das Quellenmanifest direkt. Ein Wiki-Konzept verweist auf
+  die maßgebliche Wissensdatei oder den passenden Abschnitt, etwa aus
+  `wiki/planung.md` auf `../sources/knowledge/planung/fristen.md`. Die
+  ausführliche Quelle bleibt unabhängig vom Wiki verständlich.
 
 ## 5. Erzeugung, Verifikation und Vertrauen
 
@@ -494,8 +510,9 @@ Vor jeder Wiki-Aufgabe:
 
 1. Diese Datei lesen.
 2. Bundle-Pfad und Quellenpfad aus dem Projektbestand ermitteln.
-3. Den Quellenbestand gegen `wiki/.source-manifest.json` scannen, wenn die
-   Aufgabe neue oder geänderte Quellen betreffen kann.
+3. Bei schreibenden Aufgaben mit neuen oder geänderten Quellen den Bestand
+   gegen `wiki/.source-manifest.json` scannen. Bei Leseaufgaben bleibt auch
+   das Manifest unverändert.
 4. Root-`index.md` und die jüngsten relevanten Einträge aus `log.md` lesen.
 5. Relevante Seiten über Index, Links und Textsuche finden.
 6. Den vorhandenen Wissensstand und seine Provenienz prüfen, bevor Dateien
@@ -510,11 +527,11 @@ Beim Aufnehmen einer Quelle:
 
 1. Das Quellenmanifest aktualisieren und die Einträge mit Status `pending`
    sowie `missing` ermitteln. Bei einem normalen Sammel-Ingest nur
-   `pending`-Quellen verarbeiten; bereits `processed` markierte Dateien nicht
-   erneut lesen.
+   `pending`-Quellen verarbeiten. Bereits verarbeitete Quellen dürfen zum
+   Abgleich gelesen werden, ohne einen neuen Ingest auszulösen.
 2. Sicherstellen, welche Quelldatei oder URL beauftragt wurde. Gewöhnliche
-   lokale Rohquellen nicht verändern; Entscheidungsquellen nur gemäß Abschnitt
-   8.4 bearbeiten. Ein gezielter Benutzerauftrag für eine konkrete Quelle hat
+   lokale Rohquellen nicht verändern. Wissens- und Entscheidungsquellen nur
+   gemäß Abschnitt 8.4 bearbeiten. Ein gezielter Auftrag für eine Quelle hat
    Vorrang vor der automatischen Auswahl.
 3. Jede zu verarbeitende Quelle vollständig lesen. Bei eingebetteten Bildern,
    Tabellen oder
@@ -550,81 +567,122 @@ Beim Beantworten einer Frage:
 
 1. Über Index, Suche und Links die relevanten Seiten auffinden.
 2. Provenienz, Verifikationsstatus, Aktualität und Widersprüche prüfen.
-3. Für entscheidende oder unklare Aussagen bei Bedarf bis zu den Rohquellen
-   zurückgehen.
+3. Reicht die Übersicht, aus dem Wiki antworten. Für Details, Umsetzung oder
+   Unklarheiten die passenden Abschnitte unter `sources/knowledge/` lesen und
+   wichtige Aussagen anhand von Entscheidungen und Originalquellen prüfen.
 4. Eine Synthese erstellen, statt Absätze lediglich zusammenzukopieren.
 5. Quellennahe Aussagen mit Links auf Wiki-Seiten und, wenn erforderlich,
    Originalquellen belegen.
 6. Unsicherheit, veraltete Information und abweichende Quellen offen benennen.
 
-Eine Antwort wird nicht automatisch im Wiki gespeichert. Wenn sie eine
-dauerhaft nützliche neue Synthese, einen Vergleich oder eine wiederverwendbare
-Analyse enthält und die Aufgabe Wiki-Änderungen einschließt, darf der Agent sie
-als Konzeptseite ablegen und muss dann Metadaten, Index, Querverweise und Log
-wie bei jeder anderen Änderung pflegen. Bei einer reinen Frage ohne
-Änderungsauftrag bleibt das Wiki unverändert.
+Reine Auskünfte zum vorhandenen Stand bleiben schreibfrei. Eine Frage kann
+zugleich eine neue Idee, eine ungeklärte Projektfrage oder eine Korrektur
+enthalten. Solche fachlichen Beiträge fallen unter Abschnitt 8.4. Eine
+ausdrückliche Anweisung, nichts zu speichern, hat Vorrang.
 
-### 8.4 Entscheidungen erfassen und korrigieren
+### 8.4 Gesprächswissen und Entscheidungen integrieren
 
-Eine vom Benutzer klar getroffene projektbezogene Entscheidung ist
-persistentes Wissen und MUSS ohne zusätzliche Aufforderung zuerst unter
-`sources/decisions/` im benötigten Detailgrad festgehalten und anschließend in
-das Wiki integriert werden. Das gilt ebenso, wenn der Benutzer eine vorhandene
-Entscheidung bestätigt, präzisiert, ersetzt, korrigiert oder zurücknimmt.
+Sobald im Gespräch neues oder korrigiertes, dauerhaft relevantes Projektwissen
+entsteht, MUSS der Agent es ohne gesonderten Speicherauftrag im selben
+Arbeitsgang integrieren. Das gilt auch für Ideen, unfertige Entwürfe,
+wiederverwendbare Analysen und offene Fragen. Nicht bis zum Ende eines Chats
+oder bis zur nächsten Entscheidung warten.
 
-Nicht automatisch persistiert werden Meta-Entscheidungen über allgemeines
-Agentenverhalten, Wiki-Regeln oder andere dauerhafte Steuerung. Die vorhandenen
-Steuerdateien bleiben unverändert, solange der Benutzer nicht die genaue Datei
-und konkrete Änderung ausdrücklich beauftragt. Insbesondere darf aus einer
-fachlichen Projektentscheidung keine Änderung der Agentenkonfiguration oder
-dieser Wiki-Regeldatei abgeleitet werden.
+Gesprächsprotokolle, Dialogabschriften, beiläufige Bemerkungen und bloße
+Wiederholungen entfallen. Unverändertes Wissen erzeugt keine neuen Einträge.
+Allgemeines Agentenverhalten, Wiki-Regeln und andere dauerhafte Steuerung
+sind von der automatischen Erfassung ausgenommen. Für Steuerdateien gilt
+weiterhin Abschnitt 2.1.
 
-Eine Aussage gilt nur dann als Entscheidung, wenn der Benutzer sie erkennbar
-als verbindliche Wahl oder Korrektur formuliert. Bloße Ideen, Fragen,
-Vorschläge, hypothetische Varianten und noch offene Abwägungen werden nicht als
-beschlossen dokumentiert. Sie dürfen, wenn fachlich nützlich, als offene Frage
-oder Option gekennzeichnet werden.
+#### 8.4.1 Fachwissen nach Themen fortschreiben
 
-Beim Erfassen einer Entscheidung:
+1. Über Wiki, `sources/knowledge/index.md`, Textsuche und Entscheidungen
+   die betroffenen Themen ermitteln. Bestehende Quellen und Querverweise
+   prüfen, auch aus anderen Gesprächen. Geltungsbereich und Projektversion
+   beachten. Bei Bedarf fehlende Wissensordner und Indizes anlegen.
+2. Den neuen Stand in die passende Markdown-Datei einarbeiten. Jedes
+   Detail hat eine maßgebliche Stelle. Andere Themen verweisen darauf.
+   Neue Dateien und Unterordner entstehen nach fachlichem Bedarf, unabhängig
+   von Gespräch, Datum oder Status. Jedes Verzeichnis erhält eine
+   `index.md` mit relativen Markdown-Links wie `[Planung](planung/index.md)`
+   und Kurzbeschreibungen seiner Themen und Unterverzeichnisse. Vom
+   Wissensindex aus muss jedes Thema erreichbar sein.
+3. Präzise und eigenständig verständlich formulieren. Anforderungen,
+   Zusammenhänge, Abläufe, Bedingungen, Ausnahmen, Beispiele, Begründungen,
+   Alternativen und Folgen im verfügbaren Detailgrad bewahren. Bei einer
+   Zustimmung wie „Genau so“ den bestätigten Vorschlag einschließlich aller
+   Einzelheiten und Einschränkungen einarbeiten. Bei Teilzustimmung nur den
+   bestätigten Umfang als verbindlich kennzeichnen. Fehlenden Kontext und
+   Widersprüche sichtbar lassen.
+4. Herkunft und Zeitpunkt wichtiger Aussagen nachvollziehbar machen, etwa
+   über Datum, Gesprächsthema und Urheber oder einen Link zum vorhandenen
+   Beleg. Beobachtungen, Annahmen und Vorschläge des Agenten unterscheidbar
+   halten. Eine Verknüpfung darf die fachliche Beschreibung nicht ersetzen.
 
-1. Bestehende Entscheidungsquellen, Wiki-Seiten und frühere Entscheidungen zum
-   Thema ermitteln.
-2. Unter `sources/decisions/` die kleinste passende Struktur verwenden und die
-   betreffende Quelle anlegen, ändern oder löschen. Entscheidung,
-   Geltungsbereich, bekannten Entscheidungsgrund und Konsequenzen im höchsten
-   verfügbaren Detailgrad festhalten; fehlende Angaben nicht erfinden.
-3. In `sources/decisions/log.md` unter dem aktuellen ISO-Datum einen knappen
-   Stichpunkt im Stil einer Commit-Message ergänzen: einzeilig, imperativ und
-   ohne abschließenden Punkt. Das Log protokolliert jede Entscheidung, Änderung
-   und Rücknahme.
-4. Das Quellenmanifest scannen. Neue und geänderte Entscheidungsquellen werden
-   `pending`, gelöschte zunächst `missing`.
-5. Die Entscheidung dort ins Wiki integrieren, wo ihre fachlichen Auswirkungen
-   beschrieben werden. Ein `decisions/`-Ordner oder eine eigene
-   Entscheidungsseite ist nicht vorgeschrieben; `type: Decision` wird nur für
-   eigenständig relevante Entscheidungen verwendet.
-6. Betroffene Konzept-, Architektur-, Prozess- oder Übersichtsseiten auf den
-   gültigen Stand bringen und Provenienz, `generated`, Links und Indizes
-   aktualisieren.
-7. Den Root-Log mit einem `Decision`-Eintrag aktualisieren. Erst danach
-   vorhandene Entscheidungsquellen als `processed` und absichtlich gelöschte
-   Entscheidungsquellen als `removed` bestätigen. Erfassung, Manifestlauf und
-   Wiki-Aktualisierung werden im selben Arbeitsauftrag abgeschlossen.
+#### 8.4.2 Stand einzelner Punkte
 
-Eine korrigierte Entscheidung wird nicht als gleichzeitig gültige Alternative
-stehen gelassen:
+In einer Datei können mehrere Stände vorkommen. Für die betreffenden
+Abschnitte oder Einträge genügen eindeutige Überschriften oder Kennzeichnungen.
+Sie sind unabhängig vom OKF-Feld `status` der Wiki-Seiten.
 
-- Die maßgeblichen Seiten werden auf den neuen gültigen Stand gebracht.
-- Die zugrunde liegende Entscheidungsquelle darf korrigiert oder gelöscht
-  werden. Das Entscheidungs-Log hält die Änderung oder Rücknahme dauerhaft
-  fest.
-- Frühere Wiki-Aussagen werden nur dann als abgelöst oder korrigiert
-  gekennzeichnet, wenn ihr Verlauf für Begründung, Migration oder
-  Nachvollziehbarkeit relevant ist.
-- Bei einer eigenen Entscheidungsseite kann der frühere Eintrag auf
-  `status: deprecated` gesetzt und mit dem Nachfolger verlinkt werden.
-- Wurde die frühere Entscheidung lediglich falsch dokumentiert, wird der
-  Fehler korrigiert; der Log-Eintrag hält die Korrektur knapp fest.
+| Stand | Was erhalten bleibt |
+|---|---|
+| Idee | Möglichkeit, Ziel und bisher bekannte Überlegungen |
+| Entwurf | Ausgearbeiteter Vorschlag mit Annahmen, Varianten und Grenzen |
+| Offen | Konkrete Frage, bisheriger Erkenntnisstand und noch fehlende Klärung |
+| Festgelegt | Verbindliche Vorgabe mit Geltungsbereich und fachlichen Folgen |
+| Verworfen | Ausgeschlossene Variante und bekannte Gründe, soweit für später relevant |
+
+Bei einer Klärung die Antwort am Thema einarbeiten und den offenen Eintrag
+auflösen. Ungeklärte Teilfragen bleiben offen. Zurückgenommene Festlegungen
+gelten nicht weiter. Bei Bedarf den früheren Stand mit seiner Ablösung
+kenntlich machen. Eine Idee wird nur durch eine erkennbare Festlegung des
+Benutzers verbindlich.
+
+Bei einer Exportplanung bleibt beispielsweise zunächst offen, welche
+Formate ein Export unterstützt und wie lange er verfügbar ist. Bestätigt der
+Benutzer nur PDF, wird PDF im Thema und in den Entscheidungen festgehalten.
+Die Aufbewahrungsfrist bleibt als offene Frage beim Export.
+
+#### 8.4.3 Entscheidungen erfassen und korrigieren
+
+Jede klare Projektentscheidung zusätzlich unter `sources/decisions/`
+dokumentieren. Das gilt ebenso für Bestätigungen, Präzisierungen, Änderungen
+und Rücknahmen. Ideen, Fragen, Entwürfe und hypothetische Varianten allein
+erzeugen weder eine Entscheidungsquelle noch einen Eintrag im Entscheidungslog.
+
+1. Vorhandene Entscheidungen prüfen. Die kleinste passende Struktur anlegen
+   oder aktualisieren. Entscheidung, Geltungsbereich, bekannte Gründe und
+   Konsequenzen im höchsten verfügbaren Detailgrad festhalten. Entscheidung
+   und fachliche Beschreibung gegenseitig verlinken.
+2. Bei Korrekturen die maßgebliche Quelle berichtigen oder bei Bedarf
+   löschen. Auswirkungen in allen betroffenen Themen nachführen, überholte
+   Verweise reparieren und relevante Vorgeschichte bewahren.
+3. Jede Entscheidung, Änderung und Rücknahme gemäß Abschnitt 2.3 in
+   `sources/decisions/log.md` protokollieren. Auch die Korrektur einer
+   fehlerhaften Dokumentation knapp vermerken.
+
+#### 8.4.4 Wissen, Wiki und Manifest gemeinsam abschließen
+
+1. Nach den Quellenänderungen das Manifest scannen. Alle betroffenen
+   Wissensdateien, Indizes, Entscheidungsquellen und das Entscheidungslog
+   gemäß Abschnitt 8.2 verarbeiten. Fehlende Pfade und Warnungen zu
+   unvollständigen Wissensindizes oder defekten Links prüfen.
+2. `wiki/index.md` mit dem Wissensindex verbinden. Betroffene Konzepte
+   knapp auf den aktuellen Stand bringen und direkt auf die passenden
+   Details verweisen. Das Wiki darf Einzelheiten auslassen, wenn diese über
+   die Verweise auffindbar bleiben. Offenes und Verworfenes darf nicht als
+   gültige Vorgabe erscheinen. Eine eigene Seite mit `type: Decision` ist
+   nur bei eigenständig relevanten Entscheidungen sinnvoll.
+3. Provenienz, `generated`, Links und betroffene Indizes nachführen.
+   In `wiki/log.md` das Ergebnis knapp unter `Update` oder bei einer
+   Entscheidung unter `Decision` festhalten.
+4. Die bearbeiteten Themen mit dem Gespräch abgleichen. Sind alle
+   fachlichen Einzelheiten ohne den Chat rekonstruierbar, alle offenen
+   Punkte erkennbar und die Verweise gültig? Lint und Diff prüfen. Erst
+   nach erfolgreicher Integration die betreffenden Pfade als `processed`
+   bzw. nach Abschnitt 2.4 als `removed` bestätigen. Unvollständige
+   Verarbeitung und verbleibende Lücken melden.
 
 ### 8.5 Redundante Quellen bereinigen
 
@@ -644,9 +702,9 @@ Für jede Löschkandidatin:
    erhaltenswerte unabhängige Bestätigung, einen ungeklärten Widerspruch,
    benötigten historischen Kontext oder rechtlichen beziehungsweise
    revisionsbezogenen Wert enthält.
-5. Wiki-Aussagen, Fußnoten und `sources`-Einträge auf die tatsächlich
-   stützenden verbleibenden Quellen umstellen. Eine Ersatzquelle darf nur für
-   Aussagen zitiert werden, die sie selbst belegt.
+5. Verweise im Fachwissen, Wiki-Aussagen, Fußnoten und `sources`-Einträge auf
+   die tatsächlich stützenden verbleibenden Quellen umstellen. Geänderte
+   Wissensdateien gemäß Abschnitt 8.4.4 verarbeiten.
 6. Erst danach die vollständig redundante Quelle löschen und das Manifest
    scannen. Der Löschvorgang erscheint zunächst als `missing`.
 7. Im Root-Log einen knappen Eintrag mit Präfix `Source Cleanup` ergänzen und
@@ -668,6 +726,8 @@ Eine Wiki-Prüfung untersucht mindestens:
 - veraltete Seiten gemäß `stale_after`,
 - defekte interne Links und verwaiste Seiten,
 - Seiten, die im zuständigen Index fehlen,
+- nicht erreichbare Wissensthemen, defekte Verweise zu Detailquellen oder
+  Entscheidungen und widersprüchliche Stände einzelner Fragen,
 - veraltete oder widersprüchliche Aussagen,
 - Quellenangaben ohne passende Aussage oder Fußnoten ohne passende
   `sources[].id`,
@@ -788,7 +848,7 @@ Nach jeder schreibenden Wiki-Aufgabe prüft der Agent mindestens:
 - einen plausiblen Diff ohne Änderungen am Inhalt gewöhnlicher Rohquellen, mit
   ausschließlich ausdrücklich autorisierten und nachweislich sicheren
   Quellenlöschungen sowie mit ausschließlich beabsichtigten Änderungen unter
-  `sources/decisions/`.
+  `sources/knowledge/` und `sources/decisions/`.
 
 ## 12. Entscheidungsprinzipien
 

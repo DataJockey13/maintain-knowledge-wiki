@@ -4,13 +4,11 @@ Eine portable Boilerplate mit Agent-Skill für persistente, agentengepflegte
 Markdown-Wissensdatenbanken nach Open Knowledge Format (OKF) v0.3.
 Der Skill unterstützt auch bestehende OKF-v0.2-Wikis.
 
-Der Skill führt Projektquellen und Entscheidungen in einem vernetzten Wiki
-mit nachvollziehbarer Provenienz zusammen. Der Agent kann damit ein Wiki
-initialisieren, Quellen einlesen, Entscheidungen festhalten, Fragen anhand
-des Wikis beantworten, semantisch redundante Quellen entfernen und den
-Wissensbestand prüfen.
+Der Agent arbeitet Wissen aus Projektgesprächen automatisch in thematische
+Markdown-Dateien ein. Im Wiki findest du eine knappe Übersicht und Links zu
+den Details. Entscheidungen und ihre Änderungen bleiben nachvollziehbar.
 
-**Skill-Version 0.6.1**
+**Skill-Version 0.7.0**
 
 ## Funktionsumfang
 
@@ -19,6 +17,8 @@ Wissensbestand prüfen.
 - Projekt-Boilerplate mit Agentenanweisungen, Wiki-Regeln und
   initialer OKF-Verzeichnisstruktur
 - Quellenverwaltung mit Hashes und expliziten Verarbeitungszuständen
+- Themenbezogene Wissenssammlung mit Inhaltsverzeichnissen, Ideen, Entwürfen,
+  offenen Fragen und fachlichen Details aus mehreren Gesprächen
 - Automatische, dauerhafte Erfassung von Projektentscheidungen und späteren
   Korrekturen ohne zusätzlichen Speicherauftrag
 - Konventionen für Provenienz, Verifikation, Lebenszyklus, Indizes und Links
@@ -100,11 +100,28 @@ Nutze $maintain-knowledge-wiki, um in diesem Projekt eine Wissensdatenbank zu in
 
 ### Mit dem Wiki arbeiten
 
-Sobald die Wissensdatenbank eingerichtet ist, hält der Agent klar getroffene
-oder korrigierte Projektentscheidungen automatisch dauerhaft fest. Der
-Benutzer muss dafür keinen zusätzlichen Auftrag zum Speichern oder
-Protokollieren geben. Fragen, Vorschläge, hypothetische Varianten und noch
-offene Optionen gelten dagegen nicht als beschlossene Entscheidungen.
+In einem eingerichteten Projekt mit den aktuellen Regeln pflegt der Agent
+das Wissen während der Gespräche ohne zusätzlichen Speicherauftrag.
+
+| Wo du nachschlägst | Was du dort findest |
+|---|---|
+| `wiki/index.md` | Überblick, Zusammenhänge und Links zu den Einzelheiten |
+| `sources/knowledge/index.md` | Fachliche Details nach Themen, einschließlich Ideen, Entwürfen, offenen Fragen und verworfenen Varianten |
+| `sources/decisions/` | Was du entschieden oder geändert hast, mit Gründen, Geltungsbereich und Folgen |
+| `sources/decisions/log.md` | Kurzes chronologisches Entscheidungsprotokoll |
+
+Wenn du einen Export als Idee beschreibst, hält der Agent die Einzelheiten
+und offenen Fragen beim Thema Export fest. Legst du später das Format fest,
+arbeitet er es dort ein und dokumentiert den Beschluss zusätzlich unter
+`sources/decisions/`. Eine ungeklärte Aufbewahrungsfrist bleibt offen.
+Der Agent gleicht das Ergebnis mit dem Gespräch ab und aktualisiert Wiki,
+Verweise und Manifest im selben Arbeitsgang.
+
+Reine Auskünfte bleiben schreibfrei. Der Skill archiviert keine Chats.
+Die automatische Pflege erledigt der jeweils arbeitende Agent anhand des
+verfügbaren Gesprächskontexts. Die Skripte prüfen Dateien und Verweise.
+Ob alle fachlichen Details erfasst wurden, erfordert einen inhaltlichen
+Abgleich.
 
 Lege nach der Initialisierung die Ausgangsmaterialien unter `sources/` ab.
 Die folgenden Aufträge kannst du deinem Agenten unabhängig von der
@@ -122,6 +139,8 @@ Das initialisierte Zielprojekt enthält standardmäßig:
 ```text
 wiki.md
 sources/
+  knowledge/
+    index.md
   decisions/
 wiki/
   .source-manifest.json
@@ -138,14 +157,33 @@ mit Wiki-Hinweis, genügt dieser Verweis für Claude Code.
 Gibt es keine dieser Projektanweisungen, installiert der Skill die mitgelieferte
 `AGENTS.md`. Mit `--skip-agent-config` lässt er das Anlegen und Ergänzen von
 Projektanweisungen aus. `--force` erlaubt nur das Überschreiben abweichender
-Wiki-Boilerplate-Dateien.
+Wiki-Boilerplate-Dateien. Bestehende Quelldateien wie ein bereits bearbeiteter
+Wissensindex bleiben geschützt.
+
+### Gesprächswissen in bestehenden Projekten aktivieren
+
+Ein Skill-Update lässt lokale Projektregeln und frühere Gespräche unberührt.
+Prüfe bei älteren Wikis die lokale `wiki.md` und die Agentenanweisungen.
+Erlauben sie nur Entscheidungsquellen, beauftrage die Anpassung der
+betroffenen Dateien ausdrücklich. Ein Beispiel für ein Projekt mit
+`AGENTS.md` und `wiki.md` ist folgender Auftrag.
+
+> Ergänze in `AGENTS.md` und `wiki.md` die automatische Pflege von
+> Gesprächswissen einschließlich Ideen, Entwürfen und offenen Fragen unter
+> `sources/knowledge/` gemäß Skill 0.7.0. Behalte unsere übrigen Regeln bei.
+> Lege den Wissensindex an, falls er fehlt, und verlinke ihn im Wiki.
+
+Eine erneute Initialisierung ist dafür nicht nötig. Du kannst die Übernahme
+ausgewählter älterer Gespräche oder bisheriger Entscheidungsquellen gesondert
+beauftragen. Prüfe dabei spätere Korrekturen und offene Punkte mit.
 
 ## Sicherheitsmodell seit 0.5.0
 
 Projektanweisungen und `wiki.md` werden vollständig gelesen und für die
 aktuelle Aufgabe befolgt, bleiben während gewöhnlicher Wiki-Arbeit aber
-schreibgeschützt. Fachliche Projektentscheidungen werden weiterhin automatisch
-unter `sources/decisions/` dokumentiert und ins Wiki integriert. Daraus wird
+schreibgeschützt. Der Agent pflegt `sources/knowledge/` und
+`sources/decisions/` nach den Projektregeln. Gewöhnliche Rohquellen bleiben
+unverändert. Aus neuem Projektwissen wird
 keine Änderung an `AGENTS.md`, `CLAUDE.md`, anderen Agentenkonfigurationen oder
 vergleichbaren persistenten Steuerdateien abgeleitet. Für Änderungen außerhalb
 der Initialisierung ist ein ausdrücklicher Benutzerauftrag nötig, der die genaue
@@ -169,7 +207,9 @@ vorhandene Ziel ab `wiki/` Vorrang. Die Migration ergänzt in diesem Fall den
 führenden `/`. Die Vorschau zeigt diese Änderungen und meldet fehlende Ziele.
 Prüfe die Liste und führe den Befehl mit `--apply` aus, wenn du migrieren
 möchtest. Eine unveränderte Wiki-Regeldatei aus Skill 0.5.0 wird dabei auf 0.3
-aktualisiert. Bei eigenen Regeln in `wiki.md` prüfst du sie zuerst auf
+einschließlich der Regeln für Gesprächswissen aktualisiert. Prüfe vorher,
+ob die lokalen Agentenanweisungen dazu passen. Bei eigenen Regeln in
+`wiki.md` prüfst du sie zuerst auf
 OKF-0.3-Kompatibilität und gibst anschließend `--policy-reviewed` an.
 Die Migration trägt `0.3` im Root-Index ein und schreibt Datum und
 Skill-Version in das Wiki-Log.

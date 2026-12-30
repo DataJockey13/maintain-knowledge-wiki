@@ -94,7 +94,11 @@ def build_plan(
         template = (SKILL / "assets/boilerplate/wiki.md").read_bytes()
         if hashlib.sha256(before).hexdigest() == LEGACY_POLICY_HASH:
             changes.append(Change(policy, before, template))
-            notes.append("wiki.md: update the original 0.2 policy to 0.3")
+            notes.append(
+                "wiki.md: update the original 0.2 policy to 0.3, including automatic "
+                "conversation knowledge capture in sources/knowledge/. "
+                "Check for conflicting local agent instructions."
+            )
         elif before != template and not policy_reviewed:
             problems.append("wiki.md is customized. Check its rules for OKF 0.3, then use --policy-reviewed.")
 

@@ -17,7 +17,9 @@ INITIALIZED_LOG_RE = re.compile(
     r"\* \*\*Initialization\*\*: Wissensdatenbank nach OKF v0\.[23] initialisiert\.\n?"
 )
 MANIFEST_RELATIVE_PATH = Path("wiki/.source-manifest.json")
-REQUIRED_DIRECTORIES = (Path("sources"), Path("sources/decisions"))
+REQUIRED_DIRECTORIES = (
+    Path("sources"), Path("sources/decisions"), Path("sources/knowledge")
+)
 AGENT_CONFIG_RELATIVE_PATH = Path("AGENTS.md")
 PROJECT_AGENT_CONFIG_NAMES = frozenset({"agents.md", "claude.md"})
 WIKI_REFERENCE_RE = re.compile(
@@ -202,16 +204,28 @@ def main() -> int:
     conflicts = []
     for source, relative in files:
         target = project_root / relative
+        if relative.parts[0] == "sources" and (
+            target.is_symlink() or any((project_root / p).is_symlink() for p in relative.parents)
+        ):
+            raise SystemExit(f"Refusing to initialize sources through a symlink: {relative}")
         if target.exists() and not matches_template_or_initialized_log(
             source, target, relative
         ):
             conflicts.append(relative)
 
-    if conflicts and not args.force:
+    # Even --force is for boilerplate, never for a project's accumulated knowledge.
+    if args.force:
+        conflicts = [path for path in conflicts if path.parts[0] == "sources"]
+    if conflicts:
         rendered = "\n".join(f"  - {path}" for path in conflicts)
+        hint = (
+            "Existing project sources are protected even with --force."
+            if any(path.parts[0] == "sources" for path in conflicts)
+            else "Run again with --force only when replacement is intended."
+        )
         raise SystemExit(
             "Refusing to overwrite differing files:\n"
-            f"{rendered}\nRun again with --force only when replacement is intended."
+            f"{rendered}\n{hint}"
         )
 
     agent_config_contents = None
@@ -260,11 +274,10 @@ def main() -> int:
     )
     print(
         "\nKurzanleitung:\n"
-        "- Originalquellen unter `sources/` ablegen; Entscheidungen verwaltet "
-        "der Agent unter `sources/decisions/`.\n"
-        "- Codex bitten, Quellen zu integrieren, das Wiki zu befragen oder "
-        "Entscheidungen festzuhalten.\n"
-        "- Der Skill pflegt `wiki/`, Provenienz, Index, Log und Quellenstatus."
+        "- Lege Originalquellen unter `sources/` ab und bitte den Agenten, sie einzulesen.\n"
+        "- Der Agent integriert Gesprächswissen, Ideen und offene Fragen automatisch "
+        "unter `sources/knowledge/` und hält Beschlüsse unter `sources/decisions/` fest.\n"
+        "- Nutze `wiki/index.md` für den Überblick und `sources/knowledge/index.md` für Details."
     )
     for status in agent_config_status:
         print(status)

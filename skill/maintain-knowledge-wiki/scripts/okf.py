@@ -175,6 +175,10 @@ def classify_path(
     if "\x00" in path:
         return "invalid"
     raw_target = bundle / path.lstrip("/") if path.startswith("/") else source.parent / path
+    # Project sources are external to OKF. Classify relative paths lexically
+    # without following a link or testing existence outside the bundle.
+    if not path.startswith("/") and not Path(os.path.normpath(raw_target)).is_relative_to(bundle):
+        return "external"
     current = visible_target(bundle, raw_target)
     matches_current = current is not None and exists_with_case(bundle, current)
     if (

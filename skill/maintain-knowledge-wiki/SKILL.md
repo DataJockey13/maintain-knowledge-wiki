@@ -1,14 +1,13 @@
 ---
 name: maintain-knowledge-wiki
-description: Initialize and maintain persistent Markdown knowledge wikis using OKF 0.3, work with existing OKF 0.2 wikis, or migrate them to 0.3. Use for Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung, Entscheidungsdokumentation, and knowledge wiki queries, provenance, or maintenance.
+description: Maintain persistent Markdown knowledge wikis. In wiki projects, use during planning and design conversations to integrate project knowledge, ideas, drafts, open questions and decisions automatically (Projektwissen, Ideen, offene Fragen, Entscheidungsdokumentation). Also use for initialization, queries, source ingest and cleanup, provenance, OKF 0.3 and legacy 0.2 maintenance or migration (Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung).
 ---
 
 # Maintain Knowledge Wiki
 
-Maintain a persistent, compounding knowledge layer between detailed sources
-and the user. Keep ordinary sources immutable; manage project decisions under
-`sources/decisions/`. Integrate new information into existing concepts instead
-of treating the wiki as a collection of isolated summaries.
+Keep detailed project knowledge in `sources/knowledge/`, binding decisions and
+their history in `sources/decisions/`, and a concise, linked overview in
+`wiki/`. Preserve ordinary sources unchanged.
 
 Workflow version: read `VERSION`.
 
@@ -26,9 +25,11 @@ Workflow version: read `VERSION`.
 4. Treat local project instructions as authoritative. Use this skill to supply
    missing workflow guidance for the current task, not to overwrite deliberate
    local variations.
-5. Preserve user changes and immutable source files outside
-   `sources/decisions/`. Delete an ordinary source only during an explicitly
-   authorized source-cleanup task after proving it is semantically redundant.
+5. Preserve user changes. If an older policy restricts source writes to
+   decisions, respect it, explain the gap and identify the specific local
+   rules that would need updating. Never silently upgrade project policies.
+   Delete ordinary sources only during authorized cleanup after proving
+   semantic redundancy.
 
 If no local wiki policy exists and the user explicitly requests wiki
 initialization, initialize one with:
@@ -72,22 +73,57 @@ to the instruction file.
 - **Prune sources**: Prove complete semantic coverage by retained sources,
   update wiki provenance, delete only fully redundant sources, record
   replacement metadata, then lint.
-- **Query**: Discover via the index and search, inspect relevant concepts and
-  their provenance, follow important claims to original sources, and synthesize
-  an answer. Keep the wiki read-only unless the request or decision policy
-  authorizes a write.
-- **Record a decision**: Persist every clearly made or corrected project
-  decision without requiring a separate save request.
+- **Query**: Answer pure information requests read-only, including the
+  manifest. Distinguish them from conversations developing project knowledge.
+- **Project discussion**: Automatically integrate new or corrected project
+  knowledge during the conversation, including ideas and unresolved questions.
+  Also record each binding project decision.
 - **Maintain or lint**: Check structure, metadata, links, index coverage,
   freshness, contradictions, duplicates, orphans, and verification state.
 - **User-requested policy edit**: Outside the wiki reference installed during
   setup, edit a persistent control file only when the user names the exact file
   and concrete change.
 
+## Integrate project conversations
+
+In an established wiki project, apply this on every turn that contributes
+durable project knowledge, without a separate save request. Respect explicit
+read-only or no-save requests. Skip routine questions about existing knowledge,
+repetition, incidental chat and meta-discussion about persistent agent rules.
+Never archive transcripts or organize files by chat. Capture the substance
+while the details are available, even when no decision was made.
+
+1. Follow the wiki index to relevant concepts. Search the knowledge index,
+   related topics, decisions and their sources across conversations, including
+   already processed material. Check the version and scope. Preserve existing
+   work and integrate into the canonical topic wherever possible.
+2. Create or update `sources/knowledge/index.md` with relative Markdown links
+   to topics or subfolder indexes. Group by subject. Each folder index briefly
+   describes its entries. Keep one authoritative location per detail and link
+   dependencies across topics. Use plain Markdown outside the OKF bundle.
+3. Preserve requirements, constraints, rationale, alternatives, examples,
+   exceptions, dependencies and reusable analysis precisely enough to continue
+   without the chat. Attribute material to its actual origin, e.g. date and
+   subject, user input, proposed design or supporting file. If the user
+   accepts a detailed proposal, integrate all accepted details and caveats.
+   Flag missing context or conflicts. Never invent details or infer assent.
+4. Distinguish facts from proposals. Label individual items as idea, draft,
+   open question, agreed or rejected as applicable. Preserve partial progress,
+   options and what remains unresolved. When a point is settled, update it
+   in place across affected topics, retaining useful history and reasons.
+   Keep unaffected questions open. These labels are separate from OKF status.
+5. For binding choices also follow [Capture decisions](#capture-decisions)
+   and link decisions and topics to each other. Ideas, drafts and questions
+   alone never create a decision or decision log entry.
+6. [Synchronize](#synchronize-managed-sources) in the same task. Check the
+   result against the conversation for omitted details and incorrect status.
+   Repeating unchanged information requires no new files or log entries.
+
 ## Capture decisions
 
 Distinguish decisions from proposals, questions, hypotheticals, and open
-options. Persist only a clearly binding choice or correction.
+options. Record only clear commitments, confirmations, changes or withdrawals
+as decisions.
 
 Route a decision as follows:
 
@@ -101,28 +137,36 @@ Route a decision as follows:
 
 For a project decision:
 
-1. Find related files under `sources/decisions/`, the canonical wiki concepts,
-   and any prior decision.
+1. Find related decisions, detailed knowledge and affected wiki concepts.
 2. Create, update, or delete the smallest useful decision source structure
-   under `sources/decisions/`. Preserve all known detail, but do not invent
-   rationale or consequences.
+   under `sources/decisions/`. Preserve the scope, known rationale and consequences
+   in full detail. Do not invent missing information.
 3. Append every decision, change, or withdrawal to
    `sources/decisions/log.md` as a concise bullet in commit-message style,
    grouped under an ISO date heading. Use a one-line action summary in the
    imperative mood without a trailing period, for example
    `Replace SQLite with PostgreSQL`. Keep this log append-only except for
    factual corrections.
-4. Scan the source manifest and integrate every affected decision source,
-   including changed and missing entries, into the wiki.
-5. Update the affected knowledge where it naturally belongs. Do not require a
-   `decisions/` wiki directory or a dedicated decision page. Create a
-   `type: Decision` page only when the decision is independently important.
-6. Mark replaced knowledge as superseded or deprecated only when its history
-   remains useful.
-7. Update provenance, affected indexes, and the root log. Mark present sources
-   as processed and acknowledged deleted decision sources as removed only
-   after the wiki reflects the effective state. Complete source capture,
-   manifest processing, and wiki synchronization in the same task.
+4. Integrate the consequences into the detailed topics, resolve corresponding
+   open points and correct superseded claims. Synchronize both managed areas
+   together. Create a `type: Decision` wiki page only for an independently
+   important decision.
+
+## Synchronize managed sources
+
+After source edits, run the [ingest workflow](#ingest-sources) for all
+affected knowledge files, indexes, decisions and decision log. Review missing
+entries. Keep unrelated pending items untouched. Make detail discoverable
+from the wiki through short concept summaries, direct relative links to the
+relevant sections and accurate `sources` entries. Link the knowledge index
+from the wiki index. Keep tentative details visibly tentative. A working
+route to a detail suffices when the summary is still accurate.
+
+Update affected indexes, provenance and the wiki log (`Update` or `Decision`).
+Check that the knowledge index reaches every topic and that links work in
+both directions where needed. Verify the diff and lint before acknowledging
+only the successfully integrated paths. The manifest tracks files, not
+whether every conversation detail was captured.
 
 ## Ingest sources
 
@@ -132,14 +176,15 @@ For a project decision:
    python3 <skill-directory>/scripts/source_manifest.py scan <project-root>
    ```
 
-2. Process only entries reported as `pending` during a normal batch ingest.
-Treat `missing` entries as a review requirement, never as authorization to
-delete wiki content. A deliberately deleted source may be marked `removed`
-only after its effects have been integrated and its removal is authorized
-under the decision or source-cleanup workflow. Do not reread `processed` or
-`removed` entries unless explicitly requested or the source reappears.
-3. Confirm each selected source. Never modify an ordinary source; modify a
-   decision source only through the decision-capture workflow.
+2. Check scan warnings for missing indexes, unlisted knowledge pages and
+   broken index links. Process only `pending` entries in a normal batch.
+   Review `missing` entries before taking action. Mark a deleted source
+   `removed` only after integrating an authorized removal. For knowledge moves
+   or merges, preserve all information, repair references and confirm processed
+   replacements before marking old paths removed. Reading processed sources
+   for context does not trigger a new ingest.
+3. Confirm each selected source. Preserve ordinary sources. Edit knowledge
+   and decisions only through their respective workflows above.
 4. Read the whole source, including relevant tables, images, and attachments
    when tools permit.
 5. Extract claims, entities, concepts, relationships, dates, uncertainty,
@@ -186,8 +231,9 @@ For each candidate:
 3. Retain the candidate if it contains any unique information, independent
    corroboration worth preserving, unresolved contradiction, historical
    context needed by the project, or legal/audit value.
-4. Update affected wiki claims, footnotes, and `sources` entries to the
-   retained sources. Never cite a replacement for a claim it does not support.
+4. Update affected knowledge links, wiki claims, footnotes and `sources`
+   entries to the retained sources. Synchronize any changed knowledge files.
+   Never cite a replacement for a claim it does not support.
 5. Delete only the proven-redundant source, scan the manifest, and inspect the
    resulting `missing` entry.
 6. Append a concise `Source Cleanup` entry to the root log and acknowledge the
@@ -207,14 +253,11 @@ If coverage is uncertain, retain the source and report the unresolved gap.
 
 ## Answer from the wiki
 
-Start with `index.md`, then use links and text search. Verify important claims
-against concept provenance and, when needed, raw sources. Surface stale,
-unverified, contradictory, or missing information. Synthesize instead of
-concatenating excerpts.
-
-Do not persist every answer. Persist a durable comparison, analysis, or
-synthesis only when the user requested a wiki change or when the answer
-contains a clearly made project decision covered by the decision policy.
+Start with `wiki/index.md` and the relevant concepts. For details, implementation
+or uncertainty follow the links to `sources/knowledge/`, decisions and original
+sources as needed. Verify important claims. Report contradictions, uncertainty
+and gaps. Keep pure queries read-only. Apply the conversation workflow when
+the user develops new project knowledge or raises a new planning issue.
 
 ## Maintain quality
 
@@ -231,6 +274,8 @@ The linter and migrator use `ruamel.yaml>=0.18.16,<0.19`. Use
 Treat the script as a structural baseline, not a semantic proof. Also inspect:
 
 - conflicting or stale claims,
+- unresolved questions shown as settled or resolved ones still listed as open,
+- unreachable knowledge topics, broken links and missing detail in the sources,
 - orphaned or duplicated concepts,
 - missing concepts and cross-links,
 - mismatched source IDs and footnotes,
@@ -295,7 +340,8 @@ After a wiki-changing task:
    `processed`.
 5. Confirm no ordinary source content changed, every ordinary source deletion
    was explicitly authorized and proven redundant, and every change under
-   `sources/decisions/` represents an intended decision update.
+   `sources/decisions/` represents an intended decision update. Check that
+   `sources/knowledge/` preserves the details, origin and status of each point.
 6. Inspect the diff for unintended edits.
 7. Report the durable outcome and any unresolved conflict or gap.
 

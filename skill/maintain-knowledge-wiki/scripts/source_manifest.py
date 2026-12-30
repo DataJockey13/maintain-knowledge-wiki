@@ -7,15 +7,19 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
+import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 MANIFEST_VERSION = 1
 HASH_ALGORITHM = "sha256"
 IGNORED_NAMES = {".DS_Store", ".gitkeep"}
 VALID_STATUSES = {"pending", "processed", "missing", "removed"}
+INDEX_LINK = re.compile(r'(?<!!)\[[^\]]+\]\((?:<([^>]+)>|([^\s)]+))(?:\s+[^)]*)?\)')
 
 
 def utc_now() -> str:
@@ -178,6 +182,52 @@ def source_files(source_root: Path) -> tuple[dict[str, Path], list[str]]:
     return files, warnings
 
 
+def knowledge_index_warnings(files: dict[str, Path]) -> list[str]:
+    """Check navigation against discovered paths without opening link targets."""
+    expected: dict[str, set[str]] = {}
+    for relative in files:
+        if not relative.startswith("knowledge/") or not relative.endswith(".md"):
+            continue
+        item = PurePosixPath(relative)
+        for folder in item.parents:
+            if not folder.parts:
+                break
+            index = folder / "index.md"
+            entries = expected.setdefault(index.as_posix(), set())
+            if item != index:
+                entries.add(item.as_posix())
+            item = index
+
+    warnings = []
+    for index, required in sorted(expected.items()):
+        if index not in files:
+            warnings.append(f"Missing knowledge index: {index}")
+            continue
+        try:
+            text = files[index].read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            warnings.append(f"Cannot read knowledge index {index}: {error}")
+            continue
+        targets = set()
+        for quoted, bare in INDEX_LINK.findall(text):
+            try:
+                url = urlsplit(quoted or bare)
+            except ValueError:
+                warnings.append(f"Invalid link in {index}: {quoted or bare}")
+                continue
+            if url.scheme or url.netloc or not url.path:
+                continue
+            target = posixpath.normpath(
+                posixpath.join(posixpath.dirname(index), unquote(url.path))
+            )
+            targets.add(target)
+            if target.startswith("knowledge/") and target not in files:
+                warnings.append(f"Broken knowledge link in {index}: {target}")
+        for missing in sorted(required - targets):
+            warnings.append(f"Not linked from {index}: {missing}")
+    return warnings
+
+
 def current_hash(
     path: Path, old: dict[str, Any] | None, *, full: bool
 ) -> tuple[str, os.stat_result]:
@@ -198,6 +248,7 @@ def scan_sources(project_root: Path, *, full: bool) -> dict[str, Any]:
     manifest = load_manifest(manifest_path, allow_missing=True)
     old_files: dict[str, dict[str, Any]] = manifest["files"]
     discovered, warnings = source_files(source_root)
+    warnings.extend(knowledge_index_warnings(discovered))
     now = utc_now()
 
     present_paths = set(discovered)
