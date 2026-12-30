@@ -8,7 +8,7 @@ Der Agent arbeitet Wissen aus Projektgesprächen automatisch in thematische
 Markdown-Dateien ein. Im Wiki findest du eine knappe Übersicht und Links zu
 den Details. Entscheidungen und ihre Änderungen bleiben nachvollziehbar.
 
-**Skill-Version 0.7.3**
+**Skill-Version 0.7.4**
 
 ## Funktionsumfang
 
@@ -162,26 +162,36 @@ Wissensindex bleiben geschützt.
 
 ## Einmaliges Migrationsangebot
 
-Ab 0.7.3 prüft der Skill in jedem Chat beim ersten Zugriff auf ein bestehendes
-Wiki, ob die Regeln und der Wissensindex die automatische Gesprächspflege
-unterstützen. Bei Bedarf bietet er dir die Migration **einmal pro Projekt und
-Migrationsziel** an. Er bearbeitet deine eigentliche Aufgabe nach den
-bisherigen Regeln weiter. Erst mit deinem Auftrag beginnt die Migration.
+Beim ersten Zugriff auf ein bestehendes Wiki in einem Chat prüft der Skill
+das OKF-Format, die Projektregeln und den Wissensindex. Er bietet dir jeden
+noch ausstehenden Schritt **einmal pro Projekt** an. Wenn beides fehlt,
+fasst er die Schritte in einer Frage zusammen.
 
-> Soll ich das Projekt auf Skill 0.7 umstellen, in `wiki.md` und `AGENTS.md`
-> die automatische Pflege von Gesprächswissen, Ideen und offenen Fragen unter
-> `sources/knowledge/` erlauben und das Wissen aus zugänglichen Projektchats,
-> Wiki und Entscheidungen bei unverändertem OKF-Format zusammenführen?
+| Aktueller Stand | Migrationsangebot |
+|---|---|
+| OKF 0.2 und ältere Wissensverwaltung | Zuerst OKF 0.3, danach Skill 0.7 mit Wissensrekonstruktion |
+| OKF 0.3 und ältere Wissensverwaltung | Skill 0.7 mit Wissensrekonstruktion |
+| OKF 0.2 und bereits Skill 0.7 | Nur OKF 0.3, ohne Chat-Zugriff |
+| OKF 0.3 und Skill 0.7 | Keines |
 
-Das Beispiel gilt für ältere Standardvorlagen. Bei eigenen Regeln prüft
-der Agent, welche Dateien tatsächlich eine Anpassung benötigen. Ein
-Patch-Update, ältere Verarbeitungsstände einzelner Quellen oder das weiterhin
-unterstützte OKF 0.2 lösen allein kein Angebot aus.
+Bei einer älteren Standardvorlage kann die Frage so aussehen.
+
+> Soll ich die Pfade und `wiki.md` auf OKF 0.3 umstellen, danach für Skill
+> 0.7 in `wiki.md` und `AGENTS.md` die automatische Pflege von Gesprächswissen,
+> Ideen und offenen Fragen unter `sources/knowledge/` erlauben und das Wissen
+> aus zugänglichen Projektchats, Wiki und Entscheidungen zusammenführen?
+
+Ein „Ja“ zu diesem konkreten Angebot genügt. Bis dahin bearbeitet der Agent
+deine Aufgabe nach den bisherigen Regeln. Bei eigenen Regeln prüft er, welche
+Dateien tatsächlich eine Anpassung benötigen. Patch-Updates und ältere
+Verarbeitungsstände einzelner Quellen lösen allein kein Angebot aus.
 
 Wenn du ablehnst oder die Frage offenlässt, kannst du die Migration später
 jederzeit selbst starten. Der Skill merkt sich das Angebot lokal im
 Benutzerkonto. Dafür legt er eine leere Datei mit einem Hash als Namen unter
-`$XDG_STATE_HOME/maintain-knowledge-wiki/offers/knowledge-0.7/` an.
+`$XDG_STATE_HOME/maintain-knowledge-wiki/offers/` im Unterordner für das
+jeweilige Ziel an. Ein gemeinsames Angebot zählt für beide Schritte.
+Frühere Hinweise auf Skill 0.7 lassen das neue OKF-Angebot offen.
 Ohne gesetztes `XDG_STATE_HOME` verwendet er `~/.local/state/` als Basis.
 Verknüpfte Git-Arbeitskopien desselben Projekts teilen sich den Hinweis.
 Auf einem anderen Rechner oder nach dem Löschen des lokalen Vermerks kann
@@ -195,13 +205,24 @@ sie auch separat ausführen, ohne das Angebot als gezeigt zu markieren.
 python3 -B <skill-verzeichnis>/scripts/check_migration.py <projektverzeichnis>
 ```
 
-## Bestehendes Projekt auf Skill 0.7 umstellen
+## Bestehendes Projekt auf OKF 0.3 und Skill 0.7 umstellen
 
-Seit Skill 0.7.2 sucht der Agent bei der Migration standardmäßig in
-zugänglichen **aktiven und archivierten Projektchats** nach Detailwissen.
-Du musst die Chats weder einzeln benennen noch vorher exportieren. Dein Wiki
-behält sein bisheriges Format OKF 0.2 oder 0.3. Das Installieren des Skills
-allein ändert keine Projekte.
+> Aktualisiere mein Wiki auf die neueste Version und migriere mein Projekt.
+
+Ab Skill 0.7.4 startet dieser Auftrag die vollständige Migration.
+Der Agent überspringt technische Schritte, die bereits erledigt sind.
+
+1. **OKF 0.3** – Der Agent prüft und konvertiert die bisherigen OKF-0.2-Pfade
+   und aktualisiert die Formatangabe im Wiki-Index.
+2. **Skill 0.7** – Er richtet die thematische Wissensverwaltung mit
+   `sources/knowledge/` und den Verweisen im Wiki ein.
+3. **Vorhandenes Wissen** – Er gleicht zugängliche aktive und archivierte
+   Projektchats mit Wiki, Entscheidungen und vorhandenen Themenseiten ab.
+   Du musst die Chats weder einzeln benennen noch vorher exportieren.
+
+Falls für geschützte Regeldateien noch eine Freigabe fehlt, fragt der Agent
+für die betroffenen Dateien und Änderungen gemeinsam nach. Ein reines
+Update des installierten Skills ändert keine Projekte.
 
 Für eine **Vorschau** genügt die Bitte „Prüfe mit
 `$maintain-knowledge-wiki` die Migration auf Skill 0.7, ohne Dateien zu ändern.“
@@ -209,10 +230,11 @@ Für eine **Vorschau** genügt die Bitte „Prüfe mit
 Für die **Umstellung inklusive vorhandener Inhalte** kannst du in einem
 Projekt mit `AGENTS.md` und `wiki.md` diesen Auftrag verwenden.
 
-> Migriere dieses Projekt mit `$maintain-knowledge-wiki` auf Skill 0.7.
+> Migriere dieses Projekt mit `$maintain-knowledge-wiki` auf die aktuelle
+> Version. Stelle die Formatregeln in `wiki.md` auf OKF 0.3 um.
 > Ergänze in `wiki.md` und `AGENTS.md` die automatische Pflege von
 > Gesprächswissen einschließlich Ideen, Entwürfen und offenen Fragen unter
-> `sources/knowledge/`. Erhalte die übrigen Projektregeln und das OKF-Format.
+> `sources/knowledge/`. Erhalte die übrigen Projektregeln.
 
 ### Wie der Agent vorhandenes Wissen rekonstruiert
 
@@ -256,8 +278,8 @@ zeigt die betroffenen Dateien und benötigten Optionen.
 python3 -B <skill-verzeichnis>/scripts/migrate_knowledge.py <projektverzeichnis>
 ```
 
-Bei unveränderten Vorlagen aus 0.5.0 oder 0.6.x kannst du die beiden
-Regeldateien gezielt für die Gesprächspflege aktualisieren.
+Bei unveränderten Vorlagen aus 0.5.0 oder 0.6.x kannst du beide
+Regeldateien für die erforderlichen Schritte freigeben.
 
 ```bash
 python3 -B <skill-verzeichnis>/scripts/migrate_knowledge.py <projektverzeichnis> \
@@ -266,9 +288,14 @@ python3 -B <skill-verzeichnis>/scripts/migrate_knowledge.py <projektverzeichnis>
 
 - Verwende nur die für das Projekt erforderlichen Optionen. Ohne die
   benötigten Freigaben bricht `--apply` vor der ersten Änderung ab.
+- Die technische Migration prüft beide Schritte vorab und führt sie unter
+  einer gemeinsamen Sperre aus. Bei einem Schreibfehler nimmt das Skript
+  eigene Änderungen beider Schritte zurück. Mit `--keep-okf` kannst du
+  ausdrücklich beim bisherigen Format bleiben.
 - Eigene Regeln bleiben erhalten. Prüfe beispielsweise eine angepasste
   `AGENTS.md` auf widersprüchliche Schreibregeln und passe sie bei Bedarf
-  gezielt an. Bestätige die Kompatibilität danach mit `--reviewed AGENTS.md`.
+  gezielt an. Bestätige die Kompatibilität mit Zielformat und
+  Wissensverwaltung danach mit `--reviewed AGENTS.md`.
   Wiederhole die Option für jede weitere geprüfte Datei, etwa `CLAUDE.md`.
 - Das Skript ergänzt den Wissensindex und den Link im bestehenden Wiki,
   vermerkt die Umstellung im Wiki-Log und registriert einen neu angelegten
@@ -292,25 +319,22 @@ Datei und konkrete Änderung benennt.
 Zur beauftragten Initialisierung gehört der kurze Wiki-Hinweis in vorhandenen
 Projektanweisungen oder das Anlegen der mitgelieferten `AGENTS.md`.
 
-## Bestehendes Wiki von OKF 0.2 auf 0.3 umstellen
+## Nur das Wiki-Format von OKF 0.2 auf 0.3 umstellen
 
-Der Skill erkennt die Formatversion in `wiki/index.md`. Ein bestehendes
-0.2-Wiki kann mit dem neuen Skill weiter auf 0.2 gepflegt werden. Eine
-Migration kannst du separat beauftragen. Zum Prüfen in der Kommandozeile:
+Für eine reine Formatmigration bleibt die bisherige Wissensverwaltung
+erhalten. Die Vorschau liest die Formatversion aus `wiki/index.md`.
 
 ```bash
-python3 <skill-verzeichnis>/scripts/migrate_wiki.py <projektverzeichnis>
+python3 -B <skill-verzeichnis>/scripts/migrate_wiki.py <projektverzeichnis>
 ```
 
 Bei einem 0.2-Pfad wie `references/quelle.md` in den Metadaten hat das
 vorhandene Ziel ab `wiki/` Vorrang. Die Migration ergänzt in diesem Fall den
 führenden `/`. Die Vorschau zeigt diese Änderungen und meldet fehlende Ziele.
 Prüfe die Liste und führe den Befehl mit `--apply` aus, wenn du migrieren
-möchtest. Eine unveränderte Wiki-Regeldatei aus Skill 0.5.0 wird dabei auf 0.3
-einschließlich der Regeln für Gesprächswissen aktualisiert. Prüfe vorher,
-ob die lokalen Agentenanweisungen dazu passen. Bei eigenen Regeln in
-`wiki.md` prüfst du sie zuerst auf
-OKF-0.3-Kompatibilität und gibst anschließend `--policy-reviewed` an.
+möchtest. Die alte Standardvorlage von `wiki.md` erhält die Formatregeln für
+OKF 0.3. Eigene Regeln in `wiki.md` prüfst du zuerst auf Kompatibilität mit
+OKF 0.3 und gibst anschließend `--policy-reviewed` an.
 Die Migration trägt `0.3` im Root-Index ein und schreibt Datum und
 Skill-Version in das Wiki-Log.
 

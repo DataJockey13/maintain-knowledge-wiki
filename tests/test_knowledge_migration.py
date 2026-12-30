@@ -42,6 +42,17 @@ class KnowledgeMigrationTests(unittest.TestCase):
     def migrate(self, *args, success=True):
         return self.run_script("migrate_knowledge.py", self.root, *args, success=success)
 
+    def install_stock(self, tag):
+        if not shutil.which("git"):
+            self.skipTest("Historical templates require Git")
+        for name in ("wiki.md", "AGENTS.md", "wiki/index.md"):
+            show = subprocess.run(
+                ["git", "show", f"{tag}:boilerplate/{name}"], cwd=REPO, capture_output=True,
+            )
+            if show.returncode:
+                self.skipTest(f"Historical template {tag} unavailable")
+            (self.root / name).write_bytes(show.stdout)
+
     def test_preview_apply_repeat_preserve_content_and_pending_sources(self):
         (self.root / "sources/decisions/topic.md").write_bytes(b"# Original decision\n")
         (self.root / "sources/unrelated.txt").write_bytes(b"untouched")
@@ -142,18 +153,11 @@ class KnowledgeMigrationTests(unittest.TestCase):
         self.migrate("--apply", success=False)
         self.assertEqual(before, self.snapshot())
 
-    @unittest.skipUnless(shutil.which("git"), "Historical templates require Git")
-    def test_stock_policies_require_explicit_flags_and_preserve_both_formats(self):
+    def test_stock_policies_require_explicit_flags_and_upgrade_both_formats(self):
         # Exercise the actual released templates when their tags are available.
         for tag, version in (("v0.5.0", "0.2"), ("v0.6.1", "0.3")):
             with self.subTest(tag=tag):
-                for name in ("wiki.md", "AGENTS.md", "wiki/index.md"):
-                    show = subprocess.run(
-                        ["git", "show", f"{tag}:boilerplate/{name}"], cwd=REPO, capture_output=True,
-                    )
-                    if show.returncode:
-                        self.skipTest(f"Historical template {tag} unavailable")
-                    (self.root / name).write_bytes(show.stdout)
+                self.install_stock(tag)
                 self.manifest.write_bytes((REPO / "boilerplate/wiki/.source-manifest.json").read_bytes())
                 (self.wiki / "log.md").write_bytes(b"# Wiki Update Log\n")
                 if self.knowledge.exists():
@@ -163,20 +167,90 @@ class KnowledgeMigrationTests(unittest.TestCase):
                 self.assertEqual(offer["status"], "available")
                 self.assertCountEqual(offer["legacy_policies"], ["AGENTS.md", "wiki.md"])
                 self.assertEqual(offer["okf_version"], version)
+                steps = ["okf-0.3", "knowledge-0.7"] if version == "0.2" else ["knowledge-0.7"]
+                self.assertEqual(offer["steps"], steps)
+                self.migrate()
                 self.migrate("--apply", "--update-wiki-md", success=False)
+                self.migrate("--apply", "--update-agents-md", success=False)
                 self.assertEqual(before, self.snapshot())
                 self.migrate("--apply", *UPDATE)
-                self.assertIn(f'okf_version: "{version}"', self.index.read_text())
-                self.assertIn(f"Open Knowledge Format {version}", (self.root / "wiki.md").read_text())
+                self.assertIn('okf_version: "0.3"', self.index.read_text())
+                self.assertEqual((self.wiki / "log.md").read_bytes().count(b"**Migration**"), len(steps))
                 for name in ("AGENTS.md", "wiki.md"):
-                    self.assertIn("sources/knowledge/", (self.root / name).read_text())
+                    self.assertEqual((self.root / name).read_bytes(), (REPO / "boilerplate" / name).read_bytes())
                 after = self.snapshot()
                 self.assertEqual(json.loads(self.run_script("check_migration.py", self.root))["status"],
                                  "current")
                 self.migrate("--apply")
                 self.assertEqual(after, self.snapshot())
                 self.assertIn("0 warning(s)", self.run_script("lint_wiki.py", self.wiki))
-                if version == "0.2":
-                    self.run_script("migrate_wiki.py", self.root, "--apply")
-                    self.assertIn('okf_version: "0.3"', self.index.read_text())
-                    self.assertEqual((self.root / "wiki.md").read_bytes(), (REPO / "boilerplate/wiki.md").read_bytes())
+
+    def test_explicit_keep_okf_leaves_only_format_upgrade(self):
+        self.install_stock("v0.5.0")
+        self.migrate("--apply", "--keep-okf", *UPDATE)
+        self.assertIn('okf_version: "0.2"', self.index.read_text())
+        self.assertIn("Open Knowledge Format 0.2", (self.root / "wiki.md").read_text())
+        before = self.snapshot()
+        offer = json.loads(self.run_script("check_migration.py", self.root))
+        self.assertEqual(offer["steps"], ["okf-0.3"])
+        self.assertEqual(offer["format_policies"], ["wiki.md"])
+        self.assertEqual(offer["legacy_policies"], [])
+        self.migrate("--apply", "--keep-okf")
+        self.migrate("--apply", success=False)
+        self.assertEqual(before, self.snapshot())
+        self.migrate("--apply", "--update-wiki-md")
+        self.assertIn('okf_version: "0.3"', self.index.read_text())
+        self.assertEqual((self.root / "wiki.md").read_bytes(), (REPO / "boilerplate/wiki.md").read_bytes())
+        self.assertEqual(self.manifest.read_bytes(), before[Path("wiki/.source-manifest.json")])
+        self.assertEqual((self.wiki / "log.md").read_bytes().count(b"**Migration**"), 2)
+
+    def test_format_only_preserves_decisions_only_workflow(self):
+        self.install_stock("v0.5.0")
+        original = (self.root / "AGENTS.md").read_bytes()
+        self.run_script("migrate_wiki.py", self.root, "--apply")
+        self.assertIn('okf_version: "0.3"', self.index.read_text())
+        self.assertEqual((self.root / "AGENTS.md").read_bytes(), original)
+        self.assertFalse(self.knowledge.exists())
+        self.assertNotIn("sources/knowledge/", (self.root / "wiki.md").read_text())
+        offer = json.loads(self.run_script("check_migration.py", self.root))
+        self.assertEqual(offer["steps"], ["knowledge-0.7"])
+        self.assertCountEqual(offer["legacy_policies"], ["wiki.md", "AGENTS.md"])
+        self.migrate("--apply", *UPDATE)
+        self.assertIn("0 warning(s)", self.run_script("lint_wiki.py", self.wiki))
+
+    def test_combined_migration_preserves_custom_policy_and_index(self):
+        self.index.write_bytes(self.index.read_bytes().replace(b"0.3", b"0.2"))
+        custom = self.root / "wiki.md"
+        custom.write_bytes(b"Custom OKF 0.3 and sources/knowledge/ policy\r\n")
+        before = self.snapshot()
+        self.migrate("--apply", *UPDATE, success=False)
+        self.assertEqual(before, self.snapshot())
+        self.migrate("--apply", "--reviewed", "wiki.md")
+        self.assertEqual(custom.read_bytes(), before[Path("wiki.md")])
+        self.assertTrue(self.index.read_bytes().startswith(
+            before[Path("wiki/index.md")].replace(b"0.2", b"0.3")))
+        self.assertNotIn(b"\n", self.index.read_bytes().replace(b"\r\n", b""))
+        self.assertEqual((self.wiki / "log.md").read_bytes().count(b"**Migration**"), 2)
+
+    def test_failed_manifest_write_rolls_back_both_phases(self):
+        self.install_stock("v0.5.0")
+        before = self.snapshot()
+        fault = """
+import sys, migrate_knowledge, migrate_wiki
+replace = migrate_wiki.replace_bytes
+def fail_on_manifest(path, content):
+    if path.name == '.source-manifest.json':
+        assert b'0.3' in (path.parent / 'index.md').read_bytes()
+        assert (path.parent.parent / 'sources/knowledge/index.md').exists()
+        raise OSError('simulated manifest failure')
+    replace(path, content)
+migrate_wiki.replace_bytes = fail_on_manifest
+sys.exit(migrate_knowledge.main())
+"""
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", fault, self.root, "--apply", *UPDATE],
+            cwd=SCRIPTS, capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("simulated manifest failure", result.stderr)
+        self.assertEqual(before, self.snapshot())

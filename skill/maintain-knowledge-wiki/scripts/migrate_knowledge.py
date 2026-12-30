@@ -3,7 +3,7 @@
 # requires-python = ">=3.9"
 # dependencies = ["ruamel.yaml>=0.18.16,<0.19"]
 # ///
-"""Set up the 0.7 structure without changing OKF. The agent handles knowledge recovery."""
+"""Upgrade to OKF 0.3 first, then set up skill 0.7. The agent handles knowledge recovery."""
 
 from __future__ import annotations
 
@@ -11,39 +11,34 @@ import argparse
 import hashlib
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 from init_wiki import MARKDOWN_EXAMPLE_RE, project_agent_configs
 from migrate_wiki import (
-    LEGACY_KNOWLEDGE_HASH, LEGACY_POLICY_HASH, SKILL, Change, add_log_entry,
-    apply_changes, current_bytes,
+    LEGACY_KNOWLEDGE_HASH, LEGACY_POLICY_HASH, SKILL, WIKI_06, Change, add_log_entry,
+    apply_changes, current_bytes, merge_workflow, plan_format,
 )
 from okf import Document
 from source_manifest import load_manifest, processor_version, render_manifest, utc_now
 
 
 TEMPLATE = SKILL / "assets" / "boilerplate"
-WIKI_06 = "b15b028d4470e95a45a298f6270dd98cfde36f4be567366029f558bfc067cc80"
 AGENTS_05_06 = "b3f4a4c72ff7d61f1818b3ebe743d7cf3da09ed1ae51af9e74e8087f2d423e47"
 KNOWLEDGE = "knowledge/index.md"
 LINK = "[Projektwissen](../sources/knowledge/index.md)"
 INDEX_LINK = re.compile(r"(?<!!)\[[^\]]+\]\(<?(?:\./)?\.\./sources/knowledge/index\.md(?:#[^)>\s]*)?>?\)")
 
 
-def legacy_policy(text: str, template: str) -> str:
-    """Replace workflow sections only in the known unmodified 0.5 policy."""
-    for start, stop in (
-        ("# Anweisungen", "## 3. Format:"),
-        ("### 4.3 Interne", "## 5. Erzeugung"),
-        ("## 8. Arbeitsabläufe", "## 9. Umgang"),
-        ("Nach jeder schreibenden Wiki-Aufgabe", "## 12. Entscheidungsprinzipien"),
-    ):
-        section = template[template.index(start):template.index(stop)]
-        text = text[:text.index(start)] + section + text[text.index(stop):]
-    return text
+@dataclass
+class PolicyUpdate(Change):
+    format_change: bool
+    knowledge_change: bool
 
 
-def plan_policies(project: Path, version: str) -> tuple[list[Change], list[str]]:
+def plan_policies(
+    project: Path, version: str, *, keep_okf: bool = False,
+) -> tuple[list[PolicyUpdate], list[str]]:
     """Distinguish known older templates from project-owned policies."""
     changes, custom = [], []
     paths = [project / "wiki.md", *project_agent_configs(project)]
@@ -54,16 +49,21 @@ def plan_policies(project: Path, version: str) -> tuple[list[Change], list[str]]
             raise ValueError(f"{name} missing. Review the project's wiki policy before migration.")
         text = before.decode("utf-8").replace("\r\n", "\n")
         digest = hashlib.sha256(text.encode()).hexdigest()
+        format_change = False
+        knowledge_change = True
         if name == "wiki.md":
             template = (TEMPLATE / name).read_text(encoding="utf-8")
-            if text == template and version == "0.3":
+            target = version if keep_okf else "0.3"
+            if text == template and target == "0.3":
                 continue
-            if version == "0.2" and digest == LEGACY_KNOWLEDGE_HASH:
-                continue
-            if version == "0.3" and digest == WIKI_06:
+            if version == "0.2" and digest in {LEGACY_POLICY_HASH, LEGACY_KNOWLEDGE_HASH}:
+                format_change = target == "0.3"
+                knowledge_change = digest == LEGACY_POLICY_HASH
+                if not format_change and not knowledge_change:
+                    continue
+                replacement = template if format_change else merge_workflow(text, template)
+            elif target == "0.3" and digest == WIKI_06:
                 replacement = template
-            elif version == "0.2" and digest == LEGACY_POLICY_HASH:
-                replacement = legacy_policy(text, template)
             else:
                 replacement = None
         elif name == "AGENTS.md":
@@ -79,7 +79,7 @@ def plan_policies(project: Path, version: str) -> tuple[list[Change], list[str]]
             continue
         if b"\r\n" in before:
             replacement = replacement.replace("\n", "\r\n")
-        changes.append(Change(path, before, replacement.encode()))
+        changes.append(PolicyUpdate(path, before, replacement.encode(), format_change, knowledge_change))
     return changes, custom
 
 
@@ -146,22 +146,49 @@ def migrate(args: argparse.Namespace) -> int:
     index = bundle / "index.md"
     doc, version = read_index(project)
     original = doc.text.encode("utf-8")
-    print(f"Conversation knowledge 0.7 · OKF {version} stays unchanged")
-    changes, custom = plan_policies(project, version)
+    format_changes = []
+    if version == "0.2" and not args.keep_okf:
+        print("OKF 0.2 → 0.3")
+        format_changes, problems, notes = plan_format(bundle, doc)
+        for note in notes:
+            print(note)
+        if problems:
+            for problem in problems:
+                print(f"ERROR: {problem}")
+            return 1
+        for change in format_changes:
+            print(f"Update {change.path.relative_to(project)}")
+    else:
+        print(f"OKF {version} stays unchanged")
+
+    print("Conversation knowledge 0.7")
+    policies, custom = plan_policies(project, version, keep_okf=args.keep_okf)
     updates = {
         "wiki.md": ("--update-wiki-md", args.update_wiki_md),
         "AGENTS.md": ("--update-agents-md", args.update_agents_md),
     }
     required = []
-    for change in changes:
+    for change in policies:
         flag, allowed = updates[change.path.name]
         if not allowed:
             required.append(flag)
+        scopes = []
+        if change.format_change:
+            scopes.append("OKF 0.3")
+        if change.knowledge_change:
+            scopes.append("automatic conversation knowledge, ideas and open questions")
+        print(f"Update stock {change.path.name} for {' and '.join(scopes)}.")
     for name in custom:
-        print(f"Keep {name} unchanged. Check local rules for automatic sources/knowledge/ updates.")
+        target = version if args.keep_okf else "0.3"
+        print(f"Keep {name} unchanged. Check OKF {target} and automatic sources/knowledge/ updates.")
         if name not in args.reviewed:
             required.append(f"--reviewed {name}")
 
+    # Both phases touch the root index and log. Stage the second phase on
+    # the exact bytes produced by the first, under one lock and rollback.
+    staged = {change.path: change.after for change in format_changes}
+    original = staged.get(index, original)
+    changes = []
     manifest_path = bundle / ".source-manifest.json"
     manifest_before = current_bytes(manifest_path)
     manifest = load_manifest(manifest_path, allow_missing=True)
@@ -178,9 +205,9 @@ def migrate(args: argparse.Namespace) -> int:
         addition = f"* {LINK} – Fachliche Details, Ideen und offene Fragen."
         changes.append(Change(index, original, original + separator + addition.encode() + newline))
 
-    if changes:
+    if changes or any(change.knowledge_change for change in policies):
         log = bundle / "log.md"
-        before = current_bytes(log)
+        before = staged[log] if log in staged else current_bytes(log)
         text = before.decode("utf-8") if before is not None else "# Wiki Update Log\n"
         if Document.parse(text).mapping is not None:
             raise ValueError("Unexpected frontmatter in wiki/log.md")
@@ -192,10 +219,7 @@ def migrate(args: argparse.Namespace) -> int:
             changes.append(Change(log, before, after))
     for change in changes:
         name = change.path.relative_to(project)
-        if name.parts[0] in {"wiki.md", "AGENTS.md"}:
-            print(f"Update stock {name} for automatic conversation knowledge, ideas and open questions.")
-        else:
-            print(f"{'Create' if change.before is None else 'Update'} {name}")
+        print(f"{'Create' if change.before is None else 'Update'} {name}")
     if seed:
         print("Register only the new knowledge/index.md in wiki/.source-manifest.json")
     print("Structure only. This script does not read chats or recover content.")
@@ -205,11 +229,12 @@ def migrate(args: argparse.Namespace) -> int:
         print("Requires explicit authorization or review: " + " ".join(required))
         if args.apply:
             return 1
-    if not changes:
+    plan = [*format_changes, *policies, *changes]
+    if not plan:
         print("No structural changes needed.")
     elif args.apply:
-        apply_changes(bundle, with_manifest(changes, manifest_path, manifest_before, manifest, seed))
-        print("Applied conversation knowledge setup for skill 0.7.")
+        apply_changes(bundle, with_manifest(plan, manifest_path, manifest_before, manifest, seed))
+        print(f"Applied OKF {version if args.keep_okf else '0.3'} and skill 0.7 setup.")
     else:
         print("Preview only. Use --apply to apply the plan.")
     return 0
@@ -219,10 +244,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project_root", type=Path)
     parser.add_argument("--apply", action="store_true", help="Apply changes after all checks")
+    parser.add_argument("--keep-okf", action="store_true", help="Explicitly retain the existing OKF version")
     parser.add_argument("--update-wiki-md", action="store_true", help="Authorize updating stock wiki.md")
     parser.add_argument("--update-agents-md", action="store_true", help="Authorize updating stock AGENTS.md")
     parser.add_argument("--reviewed", action="append", default=[], metavar="FILE",
-                        help="Confirm a custom policy supports sources/knowledge/ without replacing it")
+                        help="Confirm a custom policy supports the target OKF version and sources/knowledge/")
     try:
         return migrate(parser.parse_args())
     except (OSError, ValueError) as error:

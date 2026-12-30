@@ -72,6 +72,42 @@ class MigrationOfferTests(unittest.TestCase):
         self.assertFalse(self.state.exists())
         self.assertEqual(self.snapshot(), before)
 
+    def test_already_on_skill_07_gets_format_only_offer(self):
+        index = self.root / "wiki/index.md"
+        index.write_bytes(index.read_bytes().replace(b"0.3", b"0.2"))
+        before = self.snapshot()
+        self.assertEqual(self.check()["offer"], ["okf-0.3"])
+        self.assertEqual(self.check("--claim")["status"], "claimed")
+        self.assertEqual(self.check("--claim")["status"], "already-offered")
+        self.assertEqual(self.snapshot(), before)
+        self.remove_knowledge()
+        self.assertEqual(self.check()["offer"], ["knowledge-0.7"])
+
+    def test_one_combined_offer_covers_both_steps_and_partial_upgrades(self):
+        self.remove_knowledge()
+        index = self.root / "wiki/index.md"
+        index.write_bytes(index.read_bytes().replace(b"0.3", b"0.2"))
+        self.assertEqual(self.check()["steps"], ["okf-0.3", "knowledge-0.7"])
+        self.assertFalse(self.state.exists())
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(lambda _: self.check("--claim"), range(4)))
+        self.assertEqual([r["offer"] for r in results if r["status"] == "claimed"],
+                         [["okf-0.3", "knowledge-0.7"]])
+        self.assertEqual(self.check()["offer"], [])
+        index.write_bytes(index.read_bytes().replace(b"0.2", b"0.3"))
+        self.assertEqual(self.check("--claim")["status"], "already-offered")
+        index.write_bytes(index.read_bytes().replace(b"0.3", b"0.2"))
+        shutil.copytree(REPO / "boilerplate/sources/knowledge", self.root / "sources/knowledge")
+        self.assertEqual(self.check("--claim")["status"], "already-offered")
+
+    def test_existing_07_notice_does_not_hide_new_format_upgrade(self):
+        self.remove_knowledge()
+        self.assertEqual(self.check("--claim")["offer"], ["knowledge-0.7"])
+        index = self.root / "wiki/index.md"
+        index.write_bytes(index.read_bytes().replace(b"0.3", b"0.2"))
+        self.assertEqual(self.check("--claim")["offer"], ["okf-0.3"])
+        self.assertEqual(self.check("--claim")["status"], "already-offered")
+
     def test_custom_rules_need_confirmation_and_preserve_project(self):
         (self.root / "AGENTS.md").write_text("See wiki.md\n")
         self.assertEqual(self.check("--claim")["status"], "review")

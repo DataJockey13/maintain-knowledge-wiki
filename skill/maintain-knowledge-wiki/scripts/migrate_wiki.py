@@ -26,6 +26,7 @@ SKILL = Path(__file__).resolve().parent.parent
 LEGACY_POLICY_HASH = "45c4daf8b9ad6dff9b66b2c27d19e25228c1f9a86c97e8a1205cd66a384a859c"
 # Same stock OKF 0.2 rules after enabling the 0.7 knowledge workflow.
 LEGACY_KNOWLEDGE_HASH = "de1abd6acb1ea9675a7f9a816fecb94423b16d2c95a1e7088c7e790f06688f2a"
+WIKI_06 = "b15b028d4470e95a45a298f6270dd98cfde36f4be567366029f558bfc067cc80"
 DATE_HEADING = re.compile(r"## \d{4}-\d{2}-\d{2}")
 
 
@@ -82,31 +83,65 @@ def plan_paths(bundle: Path, path: Path, document: Document, problems: list[str]
     return edits
 
 
-def build_plan(
-    project: Path, bundle: Path, index: Path, index_contents: bytes, root_index: Document,
-    *, policy_reviewed: bool,
-):
-    changes = []
-    problems = []
-    notes = []
+def merge_workflow(text: str, workflow: str) -> str:
+    """Combine the format and workflow sections of known stock policies."""
+    for start, stop in (
+        ("# Anweisungen", "## 3. Format:"),
+        ("### 4.3 Interne", "## 5. Erzeugung"),
+        ("## 8. Arbeitsabläufe", "## 9. Umgang"),
+        ("Nach jeder schreibenden Wiki-Aufgabe", "## 12. Entscheidungsprinzipien"),
+    ):
+        section = workflow[workflow.index(start):workflow.index(stop)]
+        text = text[:text.index(start)] + section + text[text.index(stop):]
+    return text
+
+
+def format_only_policy(template: str, old: str) -> str:
+    """Retain the decisions-only workflow when only OKF was authorized."""
+    text = merge_workflow(template, old)
+    # Section 4.3 changed in both releases. Restore the 0.6 wording.
+    start = text.index("- Lokale Quellenpfade")
+    stop = text.index("## 5. Erzeugung")
+    text = text[:start] + (
+        "- Originale außerhalb von `wiki/` sind externe Quellen. Ein OKF-Reader öffnet\n"
+        "  solche Pfade nicht über das lokale Dateisystem. Der Projektworkflow nutzt\n"
+        "  `sources/` und das Quellenmanifest direkt. Änderungen an Entscheidungsquellen\n"
+        "  bleiben über Manifest und Entscheidungs-Log nachvollziehbar.\n\n"
+    ) + text[stop:]
+    if hashlib.sha256(text.encode()).hexdigest() != WIKI_06:
+        raise ValueError("Check the 0.6 policy before applying a format-only migration")
+    return text
+
+
+def plan_format_policy(project: Path, policy_reviewed: bool):
+    """Review wiki.md for a standalone format migration."""
+    changes, problems, notes = [], [], []
     policy = project / "wiki.md"
     if policy.is_symlink() and not policy_reviewed:
         problems.append("wiki.md is a symlink. Review its rules for 0.3 and use --policy-reviewed.")
     elif not policy.is_symlink() and policy.is_file():
         before = policy.read_bytes()
-        template = (SKILL / "assets/boilerplate/wiki.md").read_bytes()
-        digest = hashlib.sha256(before.replace(b"\r\n", b"\n")).hexdigest()
+        template = (SKILL / "assets/boilerplate/wiki.md").read_text(encoding="utf-8")
+        text = before.decode("utf-8").replace("\r\n", "\n")
+        digest = hashlib.sha256(text.encode()).hexdigest()
         if digest in {LEGACY_POLICY_HASH, LEGACY_KNOWLEDGE_HASH}:
+            if digest == LEGACY_POLICY_HASH:
+                template = format_only_policy(template, text)
             if b"\r\n" in before:
-                template = template.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            changes.append(Change(policy, before, template))
-            notes.append(
-                "wiki.md: update the original 0.2 policy to 0.3, including automatic "
-                "conversation knowledge capture in sources/knowledge/. "
-                "Check for conflicting local agent instructions."
-            )
-        elif before != template and not policy_reviewed:
+                template = template.replace("\n", "\r\n")
+            changes.append(Change(policy, before, template.encode()))
+            notes.append("wiki.md: update OKF 0.2 rules to 0.3 and retain the current workflow.")
+        elif text != template and digest != WIKI_06 and not policy_reviewed:
             problems.append("wiki.md is customized. Check its rules for OKF 0.3, then use --policy-reviewed.")
+    return changes, problems, notes
+
+
+def plan_format(bundle: Path, root_index: Document):
+    """Plan all OKF data changes. The caller handles project policies."""
+    changes, problems, notes = [], [], []
+    index = bundle / "index.md"
+    if root_index.version() != "0.2":
+        raise ValueError("Format migration requires a declared OKF 0.2 wiki")
 
     for path in markdown_files(bundle):
         if path == index:
@@ -142,7 +177,7 @@ def build_plan(
     version = field(root_index.mapping, "okf_version")
     start, end, replacement = root_index.scalar_edit(version, "0.3")
     text = root_index.text[:start] + replacement + root_index.text[end:]
-    changes.append(Change(index, index_contents, text.encode("utf-8")))
+    changes.append(Change(index, root_index.text.encode("utf-8"), text.encode("utf-8")))
     return changes, problems, notes
 
 
@@ -228,9 +263,11 @@ def main() -> int:
             return 0
         if version != "0.2":
             raise ValueError(f"Expected a declared OKF 0.2 wiki, found {version or 'no version'}")
-        changes, problems, notes = build_plan(
-            project, bundle, index, index_contents, root_index, policy_reviewed=args.policy_reviewed,
-        )
+        changes, problems, notes = plan_format_policy(project, args.policy_reviewed)
+        data, errors, paths = plan_format(bundle, root_index)
+        changes.extend(data)
+        problems.extend(errors)
+        notes.extend(paths)
         for note in notes:
             print(note)
         if problems:

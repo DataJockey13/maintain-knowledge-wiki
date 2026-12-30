@@ -1,6 +1,6 @@
 ---
 name: maintain-knowledge-wiki
-description: Maintain persistent Markdown knowledge wikis. In wiki projects, use during planning and design conversations to integrate project knowledge, ideas, drafts, open questions and decisions automatically (Projektwissen, Ideen, offene Fragen, Entscheidungsdokumentation). Detect older projects, offer migration once and recover knowledge from project chats, decisions and wiki pages during migration to skill 0.7. Also use for initialization, queries, source ingest and cleanup, provenance, OKF 0.3 and legacy 0.2 maintenance or migration (Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung).
+description: Maintain persistent Markdown knowledge wikis. In wiki projects, use during planning and design conversations to integrate project knowledge, ideas, drafts, open questions and decisions automatically (Projektwissen, Ideen, offene Fragen, Entscheidungsdokumentation). Offer migration once. Upgrade existing projects to OKF 0.3 then skill 0.7 and recover knowledge from project chats, decisions and wiki pages (Wiki aktualisieren, Projekt migrieren). Also use for initialization, queries, source ingest and cleanup, provenance and legacy OKF 0.2 maintenance.
 ---
 
 # Maintain Knowledge Wiki
@@ -71,8 +71,8 @@ python3 -B <skill-directory>/scripts/check_migration.py <project-root>
 ```
 
 1. Check any `review` files against the actual project conventions. Respect
-   alternate paths. Do not infer a workflow gap solely from a custom file,
-   an older source processor, a missing link or OKF 0.2. For a confirmed
+   alternate paths. A declared OKF 0.2 calls for a format upgrade. A custom
+   file, older processor or missing link alone is inconclusive. For a confirmed
    custom rule preventing automatic topic capture, add `--legacy-policy FILE`
    for that file to the check and claim. Use only reported custom paths.
 2. Always complete the original task under current rules. If the result is
@@ -81,12 +81,16 @@ python3 -B <skill-directory>/scripts/check_migration.py <project-root>
    target across chats. Only `claimed` means to present it now. All other
    results, including errors, mean no automatic offer. Never write a reminder
    into the project or use a new state directory to bypass a previous offer.
-3. Append one brief question in the user's language. Offer the
-   [0.7 migration](#upgrade-to-the-07-workflow), including recovery from
-   accessible project chats, wiki and decisions with OKF preserved. Name
-   only policies that need edits and specify the change to automatic
-   `sources/knowledge/` capture including ideas and open questions.
-   Do not wait for a reply to finish the original task.
+3. Offer exactly the returned `offer` steps in one short question. Combine
+   OKF 0.2 → 0.3 (including path conversion) and skill 0.7 (including
+   recovery from accessible chats, wiki and decisions) when both are due.
+   Name the affected files and edits for the offered steps only. Use
+   `format_policies` for OKF 0.3 rules and `legacy_policies` for automatic
+   `sources/knowledge/` capture of project knowledge, ideas and open
+   questions. Include confirmed custom edits.
+   A clear yes covers the entire stated scope. For a format-only offer,
+   [upgrade only OKF](#upgrade-only-okf) without accessing chats. For a
+   knowledge-only offer on 0.2 use `--keep-okf`.
 4. An offer, silence or a refusal never authorizes migration, chat history
    access or policy edits. Never repeat an ignored or declined offer. A
    later explicit request always works regardless of notice state.
@@ -95,16 +99,17 @@ python3 -B <skill-directory>/scripts/check_migration.py <project-root>
 
 - **Detect format**: Read `okf_version` from the bundle root `index.md` before
   resolving paths or writing concepts. New wikis use `"0.3"`. For a `"0.2"`
-  wiki, use its existing path conventions. An OKF upgrade is optional and
-  separate. If the version is absent, allow the legacy path fallback.
+  wiki, use its existing path conventions until migrated. If the version is
+  absent, allow the legacy path fallback for reading. Never guess a migration.
 - **Initialize**: Copy the boilerplate, inspect existing project conventions,
   then adapt paths or domain-specific types only when necessary. If seeding
   existing knowledge, [recover project knowledge](#recover-project-knowledge)
   after setup and report coverage alongside the quick start. An empty
   scaffold alone needs no history access.
-- **Migrate**: For skill 0.7 or `sources/knowledge/`, follow
-  [Upgrade to the 0.7 workflow](#upgrade-to-the-07-workflow). Only an OKF
-  format upgrade uses [Migrate an existing wiki](#migrate-an-existing-wiki).
+- **Migrate**: A project or wiki upgrade to the latest version defaults to
+  [OKF 0.3 then skill 0.7](#upgrade-the-project). A skill installation or
+  update alone never changes a project. Honor explicit limits, including
+  [format only](#upgrade-only-okf) or keeping OKF 0.2.
 - **Reconstruct existing knowledge**: In a compatible project, go directly
   to [Recover project knowledge](#recover-project-knowledge). Preserve
   project policies and the existing setup.
@@ -351,7 +356,7 @@ Use local `wiki.md` for project-specific conventions.
 - When a deprecated concept has `superseded_by`, follow it to find the current
   concept. The skill can read this field in both versions.
 
-## Upgrade to the 0.7 workflow
+## Upgrade the project
 
 For an existing OKF 0.2 or 0.3 project, preview from the installed skill:
 
@@ -359,28 +364,31 @@ For an existing OKF 0.2 or 0.3 project, preview from the installed skill:
 python3 -B <skill-directory>/scripts/migrate_knowledge.py <project-root>
 ```
 
-Keep the project's OKF version. Never reinitialize an existing wiki or use
-`--force` to upgrade it. **A migration to skill 0.7 includes content recovery
-from available project chats by default.** No separate chat request is needed.
-Respect explicit exclusions and narrower scopes. For a preview, report the
-plan without reading chats or editing files.
+For “Aktualisiere mein Wiki auf die neueste Version und migriere mein Projekt”
+and general project migrations, use the combined plan. It converts OKF 0.2
+paths and metadata to 0.3 first, then sets up skill 0.7. Current steps are
+skipped. Pass `--keep-okf` only when retaining the format was requested or
+only the knowledge step was approved. Never reinitialize or use `--force`.
+For a preview, report the plan without reading chats or editing files.
 
 1. Compare the actual project instructions and `wiki.md` with the preview.
-   Apply only on explicit migration request. A policy edit requires the
-   exact filename and specific authorization for automatic topic-based
-   knowledge capture, including ideas and open questions. Reuse authorization
-   already given. For unchanged templates, pass the corresponding
-   `--update-wiki-md` and/or `--update-agents-md` flags shown by the preview.
+   Apply only on explicit migration request. Obtain any missing policy
+   authorizations together, naming exact files and changes for both steps.
+   Reuse consent to a specific offer. For unchanged templates, pass the
+   applicable `--update-wiki-md` and/or `--update-agents-md` flags shown
+   by the preview.
 2. Read each customized policy. Preserve unrelated project rules, paths and
    format conventions. Resolve conflicting restrictions at their original
    location only if authorized. Use `--reviewed <relative-file>` for each
-   compatible custom policy. The script never edits a reviewed custom file.
-3. Rerun with the applicable flags and `--apply`. The script links the
-   detailed index, records the structural change and registers only a new
-   empty index. Check the actual diff and lint. Stop here only for an
-   explicitly structural upgrade.
-4. [Recover project knowledge](#recover-project-knowledge) even if the script
-   reports no structural changes. The script cannot access host conversations.
+   custom policy compatible with both target format and workflow. The
+   script never edits a reviewed custom file.
+3. Resolve missing targets before applying. Rerun with the applicable flags
+   and `--apply`. Both structural steps share a lock and rollback. Verify
+   OKF version, path targets, knowledge index, logs, manifest and diff.
+   Lint before recovery. Stop on failure or for an explicitly structural
+   upgrade. Never bypass a blocked format step by silently retaining 0.2.
+4. [Recover project knowledge](#recover-project-knowledge) by default even if
+   the script reports no structural changes. Only the agent can access host chats.
    An existing 0.7 project can run this content step alone.
 
 ## Recover project knowledge
@@ -444,12 +452,12 @@ plan without reading chats or editing files.
    inaccessible or unreviewed ranges. For partial work identify where to
    resume. Do not claim completeness from file hashes or a successful script.
 
-## Migrate an existing wiki
+## Upgrade only OKF
 
-Preview a declared 0.2 bundle with:
+For an explicitly format-only upgrade, preview a declared 0.2 bundle with:
 
 ```bash
-python3 <skill-directory>/scripts/migrate_wiki.py <project-root>
+python3 -B <skill-directory>/scripts/migrate_wiki.py <project-root>
 ```
 
 The preview writes nothing. It lists paths that would gain a leading `/` and
@@ -461,7 +469,8 @@ rules and use `--policy-reviewed` after confirming they support 0.3.
 
 Apply only on explicit migration request. Rerun with `--apply`, then lint and
 check the diff. The migration writes `okf_version: "0.3"` to the root index
-and records the date and Skill version in `wiki/log.md`.
+and records the date and Skill version in `wiki/log.md`. Retain the current
+knowledge workflow. Do not run chat recovery for this scope.
 
 ## Verify every write
 

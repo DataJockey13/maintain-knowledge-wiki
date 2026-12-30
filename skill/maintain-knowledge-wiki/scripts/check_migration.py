@@ -17,8 +17,10 @@ from pathlib import Path
 from migrate_knowledge import missing_knowledge_index, plan_policies, read_index
 
 
-# Identify the actual migration, independent of the installed patch release.
-TARGET = "knowledge-0.7"
+# Keep previous 0.7 notices valid. One combined notice covers both steps.
+FORMAT = "okf-0.3"
+KNOWLEDGE = "knowledge-0.7"
+COMBINED = f"{FORMAT}+{KNOWLEDGE}"
 
 
 def project_key(project: Path) -> str:
@@ -38,24 +40,31 @@ def project_key(project: Path) -> str:
     return hashlib.sha256(identity).hexdigest()
 
 
-def offer_status(project: Path, claim: bool) -> str:
+def offer_status(project: Path, steps: list[str], claim: bool) -> tuple[str, list[str]]:
     state = Path(os.environ.get("XDG_STATE_HOME", ""))
     if not state.is_absolute():
         state = Path.home() / ".local" / "state"
-    folder = (state / "maintain-knowledge-wiki" / "offers" / TARGET).resolve()
+    base = state / "maintain-knowledge-wiki" / "offers"
+    key = project_key(project)
+    if (base / COMBINED / key).exists():
+        return "already-offered", []
+    pending = [step for step in steps if not (base / step / key).exists()]
+    if not pending:
+        return "already-offered", []
+    folder = (base / "+".join(pending)).resolve()
     if folder.is_relative_to(project):
         raise ValueError("Local offer state must be outside the project")
-    marker = folder / project_key(project)
+    marker = folder / key
     if not claim:
-        return "already-offered" if marker.exists() else "available"
+        return "available", pending
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
         # Exclusive creation selects a single sender even in simultaneous chats.
         with marker.open("xb"):
             pass
     except FileExistsError:
-        return "already-offered"
-    return "claimed"
+        return "already-offered", []
+    return "claimed", pending
 
 
 def check(project: Path, claim: bool, legacy: list[str]) -> dict:
@@ -65,14 +74,20 @@ def check(project: Path, claim: bool, legacy: list[str]) -> dict:
     changes, custom = plan_policies(project, version)
     if set(legacy) - set(custom):
         raise ValueError("Confirm only customized policies listed for review")
-    policies = [change.path.name for change in changes] + legacy
+    policies = [change.path.name for change in changes if change.knowledge_change] + legacy
+    format_policies = [change.path.name for change in changes if change.format_change]
     missing = missing_knowledge_index(project)
     review = [name for name in custom if name not in legacy]
     status = "review" if review else "current"
+    steps = [FORMAT] if version == "0.2" else []
     if policies or missing:
-        status = offer_status(project, claim)
+        steps.append(KNOWLEDGE)
+    offer = []
+    if steps:
+        status, offer = offer_status(project, steps, claim)
     return {
-        "status": status, "target": TARGET, "okf_version": version,
+        "status": status, "target": "+".join(steps) or None, "okf_version": version,
+        "steps": steps, "offer": offer, "format_policies": format_policies,
         "missing_index": missing, "legacy_policies": policies, "review": review,
     }
 
