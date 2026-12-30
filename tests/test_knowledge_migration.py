@@ -83,6 +83,29 @@ class KnowledgeMigrationTests(unittest.TestCase):
         for name in names:
             self.assertEqual((self.root / name).read_bytes(), before[Path(name)])
 
+    def test_setup_leaves_chat_exports_for_the_agent(self):
+        chats = self.root / "sources/chats"
+        chats.mkdir()
+        (chats / "active.md").write_bytes(b"Unreviewed project conversation")
+        (chats / "archive.md").write_bytes(b"Previously reviewed conversation")
+        self.run_script("source_manifest.py", "scan", self.root)
+        self.run_script("source_manifest.py", "mark-processed", self.root, "chats/archive.md")
+        before = self.snapshot()
+        entries = json.loads(self.manifest.read_bytes())["files"]
+        for flags in [(), ("--apply",), ("--apply",)]:
+            output = self.migrate(*flags)
+            files = json.loads(self.manifest.read_bytes())["files"]
+            for name in ("chats/active.md", "chats/archive.md"):
+                path = Path("sources") / name
+                self.assertEqual((self.root / path).read_bytes(), before[path])
+                self.assertNotIn(before[path].decode(), output)
+                self.assertEqual(files[name], entries[name])
+            if flags:
+                self.assertEqual(
+                    (self.knowledge / "index.md").read_bytes(),
+                    (REPO / "boilerplate/sources/knowledge/index.md").read_bytes(),
+                )
+
     def test_existing_index_and_active_link_are_preserved(self):
         self.knowledge.mkdir()
         (self.knowledge / "index.md").write_bytes(b"[Detail](detail.md)\n")

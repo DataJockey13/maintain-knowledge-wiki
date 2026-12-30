@@ -8,7 +8,7 @@ Der Agent arbeitet Wissen aus Projektgesprächen automatisch in thematische
 Markdown-Dateien ein. Im Wiki findest du eine knappe Übersicht und Links zu
 den Details. Entscheidungen und ihre Änderungen bleiben nachvollziehbar.
 
-**Skill-Version 0.7.1**
+**Skill-Version 0.7.2**
 
 ## Funktionsumfang
 
@@ -162,10 +162,11 @@ Wissensindex bleiben geschützt.
 
 ## Bestehendes Projekt auf Skill 0.7 umstellen
 
-Ab Skill 0.7.1 kannst du die Gesprächspflege in einem bestehenden Projekt
-einrichten. Dabei behält dein Wiki sein bisheriges Format OKF 0.2 oder 0.3.
-Eine neue Initialisierung ist unnötig. Das Installieren des Skills allein
-ändert keine Projekte.
+Seit Skill 0.7.2 sucht der Agent bei der Migration standardmäßig in
+zugänglichen **aktiven und archivierten Projektchats** nach Detailwissen.
+Du musst die Chats weder einzeln benennen noch vorher exportieren. Dein Wiki
+behält sein bisheriges Format OKF 0.2 oder 0.3. Das Installieren des Skills
+allein ändert keine Projekte.
 
 Für eine **Vorschau** genügt die Bitte „Prüfe mit
 `$maintain-knowledge-wiki` die Migration auf Skill 0.7, ohne Dateien zu ändern.“
@@ -177,18 +178,44 @@ Projekt mit `AGENTS.md` und `wiki.md` diesen Auftrag verwenden.
 > Ergänze in `wiki.md` und `AGENTS.md` die automatische Pflege von
 > Gesprächswissen einschließlich Ideen, Entwürfen und offenen Fragen unter
 > `sources/knowledge/`. Erhalte die übrigen Projektregeln und das OKF-Format.
-> Integriere das bestehende Wissen aus Wiki und Entscheidungen nach Themen.
-> Prüfe den Bestand auf spätere Korrekturen und nenne verbleibende Lücken.
 
-Der Agent übernimmt die fachliche Zuordnung. Wenn du nur die künftige
-Gesprächspflege einrichten möchtest, lass die inhaltliche Übernahme weg.
-Ältere Chats kannst du bei Bedarf gesondert als Grundlage benennen. Der Agent
-übernimmt daraus das Wissen ohne Gesprächsprotokolle.
+### Wie der Agent vorhandenes Wissen rekonstruiert
+
+Der Agent gleicht die Gespräche mit dem Wiki, den Entscheidungen samt
+Verlauf und den vorhandenen Themenseiten ab. Er sucht auch nach Themen,
+die im Wiki bisher fehlen. Bei einem „Genau so“ prüft er, welchem Vorschlag
+du zugestimmt hast und ob du später einzelne Punkte korrigiert hast.
+So bleiben etwa Ausnahmen erhalten, wenn du nur eine Frist geändert hast.
+
+Der Agent arbeitet Details mit Herkunftsangaben in `sources/knowledge/` ein,
+ohne Gesprächsprotokolle abzulegen. Ideen, Entwürfe und offene Fragen bleiben
+als solche erkennbar. Er ergänzt fehlende belegte Beschlüsse in
+`sources/decisions/`, vermeidet doppelte Einträge und verlinkt die Details
+im kompakten Wiki.
+
+Wie weit der Agent zurückgehen kann, hängt vom Zugriff auf die
+Gesprächshistorie ab. Er nutzt auch vorhandene Chatquellen im Projekt.
+Fehlt der Zugriff, arbeitet er mit dem verfügbaren Material weiter.
+Anschließend nennt er die geprüften Gespräche, verbleibende Widersprüche
+und Lücken sowie bei Bedarf den Einstieg für die Fortsetzung.
+
+Dasselbe Verfahren gilt, wenn du bei der Initialisierung schon vorhandenes
+Projektwissen einarbeiten lässt. Auch in einem bereits auf 0.7 umgestellten
+Projekt kannst du die inhaltliche Migration nachholen oder wiederholen.
+
+> Rekonstruiere mit `$maintain-knowledge-wiki` das vorhandene Projektwissen
+> für V5. Lass die Steuerdateien unverändert.
+
+Mit „ohne Chats“ beschränkst du die Übernahme auf die übrigen Quellen.
+Bei „nur die Struktur einrichten“ und in der Vorschau liest der Agent keine
+alten Gespräche. Du kannst die Übernahme auch auf ein Thema, eine Version
+oder einen Zeitraum eingrenzen.
 
 ### Technische Umstellung per Kommandozeile
 
-Die schreibfreie Vorschau zeigt die betroffenen Dateien und benötigten
-Optionen.
+Das Python-Skript richtet die Struktur ein. Den Zugriff auf Projektchats und
+den inhaltlichen Abgleich übernimmt der Agent. Die schreibfreie Vorschau
+zeigt die betroffenen Dateien und benötigten Optionen.
 
 ```bash
 python3 -B <skill-verzeichnis>/scripts/migrate_knowledge.py <projektverzeichnis>

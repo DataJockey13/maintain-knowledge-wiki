@@ -3,7 +3,7 @@
 # requires-python = ">=3.9"
 # dependencies = ["ruamel.yaml>=0.18.16,<0.19"]
 # ///
-"""Enable the 0.7 conversation workflow without changing the project's OKF version."""
+"""Set up the 0.7 structure without changing OKF. The agent handles knowledge recovery."""
 
 from __future__ import annotations
 
@@ -169,7 +169,9 @@ def migrate(args: argparse.Namespace) -> int:
             print(f"{'Create' if change.before is None else 'Update'} {name}")
     if seed:
         print("Register only the new knowledge/index.md in wiki/.source-manifest.json")
-    print("Existing decisions, wiki topics and conversations require a separate content review.")
+    print("Structure only. This script does not read chats or recover content.")
+    print("By default the agent also reconciles available active and archived project chats "
+          "with wiki pages, decisions and existing knowledge, even if setup is already complete.")
     if required:
         print("Requires explicit authorization or review: " + " ".join(required))
         if args.apply:
