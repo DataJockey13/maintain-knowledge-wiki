@@ -1,6 +1,6 @@
 ---
 name: maintain-knowledge-wiki
-description: Maintain persistent Markdown knowledge wikis. In wiki projects, use during planning and design conversations to integrate project knowledge, ideas, drafts, open questions and decisions automatically (Projektwissen, Ideen, offene Fragen, Entscheidungsdokumentation). Recover project knowledge from chat history, decisions and wiki pages during migration to skill 0.7. Also use for initialization, queries, source ingest and cleanup, provenance, OKF 0.3 and legacy 0.2 maintenance or migration (Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung).
+description: Maintain persistent Markdown knowledge wikis. In wiki projects, use during planning and design conversations to integrate project knowledge, ideas, drafts, open questions and decisions automatically (Projektwissen, Ideen, offene Fragen, Entscheidungsdokumentation). Detect older projects, offer migration once and recover knowledge from project chats, decisions and wiki pages during migration to skill 0.7. Also use for initialization, queries, source ingest and cleanup, provenance, OKF 0.3 and legacy 0.2 maintenance or migration (Wissensdatenbank, Wiki-Pflege, Quellen-Ingest, Quellenbereinigung).
 ---
 
 # Maintain Knowledge Wiki
@@ -25,10 +25,10 @@ Workflow version: read `VERSION`.
 4. Treat local project instructions as authoritative. Use this skill to supply
    missing workflow guidance for the current task, not to overwrite deliberate
    local variations.
-5. Preserve user changes. If an older policy restricts source writes to
-   decisions, respect it, explain the gap and identify the specific local
-   rules that would need updating. Offer the [0.7 preview](#upgrade-to-the-07-workflow).
-   Never silently upgrade project policies.
+5. In an existing wiki, [check for migration](#offer-migration-once) before
+   ordinary work. Preserve user changes. Respect older restrictions on
+   source writes. Explain any concrete limitation on the task even if the
+   offer has already been made. Never silently upgrade project policies.
    Delete ordinary sources only during authorized cleanup after proving
    semantic redundancy.
 
@@ -59,12 +59,44 @@ If the user asks to connect an existing wiki to project instructions, apply the
 same reference rules and preserve the existing wiki contents. Use paths relative
 to the instruction file.
 
+## Offer migration once
+
+On first use in a project per conversation, including ordinary queries and
+planning, run this read-only check after policy discovery. Skip automatic
+offers during installation, initialization, previews, explicit migrations,
+strict no-write requests or when the user asks to skip them.
+
+```bash
+python3 -B <skill-directory>/scripts/check_migration.py <project-root>
+```
+
+1. Check any `review` files against the actual project conventions. Respect
+   alternate paths. Do not infer a workflow gap solely from a custom file,
+   an older source processor, a missing link or OKF 0.2. For a confirmed
+   custom rule preventing automatic topic capture, add `--legacy-policy FILE`
+   for that file to the check and claim. Use only reported custom paths.
+2. Always complete the original task under current rules. If the result is
+   `available` and the gap is real, rerun the check with `--claim` immediately
+   before offering. This reserves one local notice per project and migration
+   target across chats. Only `claimed` means to present it now. All other
+   results, including errors, mean no automatic offer. Never write a reminder
+   into the project or use a new state directory to bypass a previous offer.
+3. Append one brief question in the user's language. Offer the
+   [0.7 migration](#upgrade-to-the-07-workflow), including recovery from
+   accessible project chats, wiki and decisions with OKF preserved. Name
+   only policies that need edits and specify the change to automatic
+   `sources/knowledge/` capture including ideas and open questions.
+   Do not wait for a reply to finish the original task.
+4. An offer, silence or a refusal never authorizes migration, chat history
+   access or policy edits. Never repeat an ignored or declined offer. A
+   later explicit request always works regardless of notice state.
+
 ## Route the task
 
 - **Detect format**: Read `okf_version` from the bundle root `index.md` before
   resolving paths or writing concepts. New wikis use `"0.3"`. For a `"0.2"`
-  wiki, use its existing path conventions and offer the optional migration once
-  per conversation. If the version is absent, allow the legacy path fallback.
+  wiki, use its existing path conventions. An OKF upgrade is optional and
+  separate. If the version is absent, allow the legacy path fallback.
 - **Initialize**: Copy the boilerplate, inspect existing project conventions,
   then adapt paths or domain-specific types only when necessary. If seeding
   existing knowledge, [recover project knowledge](#recover-project-knowledge)

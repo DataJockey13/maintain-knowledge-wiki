@@ -8,7 +8,7 @@ Der Agent arbeitet Wissen aus Projektgesprächen automatisch in thematische
 Markdown-Dateien ein. Im Wiki findest du eine knappe Übersicht und Links zu
 den Details. Entscheidungen und ihre Änderungen bleiben nachvollziehbar.
 
-**Skill-Version 0.7.2**
+**Skill-Version 0.7.3**
 
 ## Funktionsumfang
 
@@ -117,7 +117,7 @@ arbeitet er es dort ein und dokumentiert den Beschluss zusätzlich unter
 Der Agent gleicht das Ergebnis mit dem Gespräch ab und aktualisiert Wiki,
 Verweise und Manifest im selben Arbeitsgang.
 
-Reine Auskünfte bleiben schreibfrei. Der Skill archiviert keine Chats.
+Reine Auskünfte ändern keine Projektdateien. Der Skill archiviert keine Chats.
 Die automatische Pflege erledigt der jeweils arbeitende Agent anhand des
 verfügbaren Gesprächskontexts. Die Skripte prüfen Dateien und Verweise.
 Ob alle fachlichen Details erfasst wurden, erfordert einen inhaltlichen
@@ -159,6 +159,41 @@ Gibt es keine dieser Projektanweisungen, installiert der Skill die mitgelieferte
 Projektanweisungen aus. `--force` erlaubt nur das Überschreiben abweichender
 Wiki-Boilerplate-Dateien. Bestehende Quelldateien wie ein bereits bearbeiteter
 Wissensindex bleiben geschützt.
+
+## Einmaliges Migrationsangebot
+
+Ab 0.7.3 prüft der Skill in jedem Chat beim ersten Zugriff auf ein bestehendes
+Wiki, ob die Regeln und der Wissensindex die automatische Gesprächspflege
+unterstützen. Bei Bedarf bietet er dir die Migration **einmal pro Projekt und
+Migrationsziel** an. Er bearbeitet deine eigentliche Aufgabe nach den
+bisherigen Regeln weiter. Erst mit deinem Auftrag beginnt die Migration.
+
+> Soll ich das Projekt auf Skill 0.7 umstellen, in `wiki.md` und `AGENTS.md`
+> die automatische Pflege von Gesprächswissen, Ideen und offenen Fragen unter
+> `sources/knowledge/` erlauben und das Wissen aus zugänglichen Projektchats,
+> Wiki und Entscheidungen bei unverändertem OKF-Format zusammenführen?
+
+Das Beispiel gilt für ältere Standardvorlagen. Bei eigenen Regeln prüft
+der Agent, welche Dateien tatsächlich eine Anpassung benötigen. Ein
+Patch-Update, ältere Verarbeitungsstände einzelner Quellen oder das weiterhin
+unterstützte OKF 0.2 lösen allein kein Angebot aus.
+
+Wenn du ablehnst oder die Frage offenlässt, kannst du die Migration später
+jederzeit selbst starten. Der Skill merkt sich das Angebot lokal im
+Benutzerkonto. Dafür legt er eine leere Datei mit einem Hash als Namen unter
+`$XDG_STATE_HOME/maintain-knowledge-wiki/offers/knowledge-0.7/` an.
+Ohne gesetztes `XDG_STATE_HOME` verwendet er `~/.local/state/` als Basis.
+Verknüpfte Git-Arbeitskopien desselben Projekts teilen sich den Hinweis.
+Auf einem anderen Rechner oder nach dem Löschen des lokalen Vermerks kann
+die Frage erneut erscheinen. Darf der Skill keinen Vermerk anlegen, entfällt
+die automatische Nachfrage.
+
+Die Prüfung selbst ändert keine Dateien und liest keine Chats. Du kannst
+sie auch separat ausführen, ohne das Angebot als gezeigt zu markieren.
+
+```bash
+python3 -B <skill-verzeichnis>/scripts/check_migration.py <projektverzeichnis>
+```
 
 ## Bestehendes Projekt auf Skill 0.7 umstellen
 

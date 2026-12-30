@@ -159,6 +159,10 @@ class KnowledgeMigrationTests(unittest.TestCase):
                 if self.knowledge.exists():
                     shutil.rmtree(self.knowledge)
                 before = self.snapshot()
+                offer = json.loads(self.run_script("check_migration.py", self.root))
+                self.assertEqual(offer["status"], "available")
+                self.assertCountEqual(offer["legacy_policies"], ["AGENTS.md", "wiki.md"])
+                self.assertEqual(offer["okf_version"], version)
                 self.migrate("--apply", "--update-wiki-md", success=False)
                 self.assertEqual(before, self.snapshot())
                 self.migrate("--apply", *UPDATE)
@@ -167,6 +171,8 @@ class KnowledgeMigrationTests(unittest.TestCase):
                 for name in ("AGENTS.md", "wiki.md"):
                     self.assertIn("sources/knowledge/", (self.root / name).read_text())
                 after = self.snapshot()
+                self.assertEqual(json.loads(self.run_script("check_migration.py", self.root))["status"],
+                                 "current")
                 self.migrate("--apply")
                 self.assertEqual(after, self.snapshot())
                 self.assertIn("0 warning(s)", self.run_script("lint_wiki.py", self.wiki))

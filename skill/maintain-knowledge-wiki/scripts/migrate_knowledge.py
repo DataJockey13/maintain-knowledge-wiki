@@ -43,10 +43,9 @@ def legacy_policy(text: str, template: str) -> str:
     return text
 
 
-def plan_policies(
-    project: Path, version: str, args: argparse.Namespace,
-) -> tuple[list[Change], list[str]]:
-    changes, required = [], []
+def plan_policies(project: Path, version: str) -> tuple[list[Change], list[str]]:
+    """Distinguish known older templates from project-owned policies."""
+    changes, custom = [], []
     paths = [project / "wiki.md", *project_agent_configs(project)]
     for path in paths:
         name = path.relative_to(project).as_posix()
@@ -67,27 +66,21 @@ def plan_policies(
                 replacement = legacy_policy(text, template)
             else:
                 replacement = None
-            flag, allowed = "--update-wiki-md", args.update_wiki_md
         elif name == "AGENTS.md":
             template = (TEMPLATE / name).read_text(encoding="utf-8")
             if text == template:
                 continue
             replacement = template if digest == AGENTS_05_06 else None
-            flag, allowed = "--update-agents-md", args.update_agents_md
         else:
             replacement = None
 
         if replacement is None:
-            print(f"Keep {name} unchanged. Check local rules for automatic sources/knowledge/ updates.")
-            if name not in args.reviewed:
-                required.append(f"--reviewed {name}")
+            custom.append(name)
             continue
-        if not allowed:
-            required.append(flag)
         if b"\r\n" in before:
             replacement = replacement.replace("\n", "\r\n")
         changes.append(Change(path, before, replacement.encode()))
-    return changes, required
+    return changes, custom
 
 
 def with_manifest(
@@ -109,8 +102,7 @@ def with_manifest(
     yield Change(path, before, render_manifest(manifest).encode())
 
 
-def migrate(args: argparse.Namespace) -> int:
-    project = args.project_root.expanduser().resolve()
+def read_index(project: Path) -> tuple[Document, str]:
     bundle = project / "wiki"
     sources = project / "sources"
     for folder in (bundle, sources, sources / "knowledge", project / ".claude"):
@@ -124,21 +116,58 @@ def migrate(args: argparse.Namespace) -> int:
     version = doc.version()
     if version not in {"0.2", "0.3"}:
         raise ValueError("Expected a declared OKF 0.2 or 0.3 wiki")
+    return doc, version
+
+
+def missing_knowledge_index(project: Path, manifest: dict | None = None) -> bool:
+    """A missing file in an existing collection requires review, not a new index."""
+    knowledge = project / "sources" / KNOWLEDGE
+    if knowledge.is_symlink() or (knowledge.exists() and not knowledge.is_file()):
+        raise ValueError(f"Expected a regular file: {knowledge}")
+    if knowledge.is_file():
+        return False
+    if manifest is None:
+        path = project / "wiki/.source-manifest.json"
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError(f"Expected a regular file: {path}")
+        manifest = load_manifest(path, allow_missing=True)
+    if KNOWLEDGE in manifest["files"]:
+        raise ValueError("Previously tracked knowledge/index.md is absent. Review before restoring.")
+    if knowledge.parent.exists() and any(
+        item.name not in {".gitkeep", ".DS_Store"} for item in knowledge.parent.iterdir()
+    ):
+        raise ValueError("Existing sources/knowledge/ has no index. Review its contents and index them first.")
+    return True
+
+
+def migrate(args: argparse.Namespace) -> int:
+    project = args.project_root.expanduser().resolve()
+    bundle = project / "wiki"
+    index = bundle / "index.md"
+    doc, version = read_index(project)
+    original = doc.text.encode("utf-8")
     print(f"Conversation knowledge 0.7 · OKF {version} stays unchanged")
-    changes, required = plan_policies(project, version, args)
+    changes, custom = plan_policies(project, version)
+    updates = {
+        "wiki.md": ("--update-wiki-md", args.update_wiki_md),
+        "AGENTS.md": ("--update-agents-md", args.update_agents_md),
+    }
+    required = []
+    for change in changes:
+        flag, allowed = updates[change.path.name]
+        if not allowed:
+            required.append(flag)
+    for name in custom:
+        print(f"Keep {name} unchanged. Check local rules for automatic sources/knowledge/ updates.")
+        if name not in args.reviewed:
+            required.append(f"--reviewed {name}")
 
     manifest_path = bundle / ".source-manifest.json"
     manifest_before = current_bytes(manifest_path)
     manifest = load_manifest(manifest_path, allow_missing=True)
-    knowledge = sources / KNOWLEDGE
     seed = None
-    if current_bytes(knowledge) is None:
-        if KNOWLEDGE in manifest["files"]:
-            raise ValueError("Previously tracked knowledge/index.md is absent. Review before restoring.")
-        if knowledge.parent.exists() and any(
-            item.name not in {".gitkeep", ".DS_Store"} for item in knowledge.parent.iterdir()
-        ):
-            raise ValueError("Existing sources/knowledge/ has no index. Review its contents and index them first.")
+    if missing_knowledge_index(project, manifest):
+        knowledge = project / "sources" / KNOWLEDGE
         seed = Change(knowledge, None, (TEMPLATE / "sources" / KNOWLEDGE).read_bytes())
         changes.append(seed)
 
