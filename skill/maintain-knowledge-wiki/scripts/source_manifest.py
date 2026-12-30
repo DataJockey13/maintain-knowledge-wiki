@@ -145,9 +145,13 @@ def load_manifest(path: Path, *, allow_missing: bool = False) -> dict[str, Any]:
     return data
 
 
+def render_manifest(data: dict[str, Any]) -> str:
+    return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
 def write_manifest(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    rendered = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    rendered = render_manifest(data)
     with tempfile.NamedTemporaryFile(
         "w", encoding="utf-8", dir=path.parent, delete=False
     ) as handle:

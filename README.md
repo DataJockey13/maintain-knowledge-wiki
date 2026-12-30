@@ -8,7 +8,7 @@ Der Agent arbeitet Wissen aus Projektgesprächen automatisch in thematische
 Markdown-Dateien ein. Im Wiki findest du eine knappe Übersicht und Links zu
 den Details. Entscheidungen und ihre Änderungen bleiben nachvollziehbar.
 
-**Skill-Version 0.7.0**
+**Skill-Version 0.7.1**
 
 ## Funktionsumfang
 
@@ -160,22 +160,60 @@ Projektanweisungen aus. `--force` erlaubt nur das Überschreiben abweichender
 Wiki-Boilerplate-Dateien. Bestehende Quelldateien wie ein bereits bearbeiteter
 Wissensindex bleiben geschützt.
 
-### Gesprächswissen in bestehenden Projekten aktivieren
+## Bestehendes Projekt auf Skill 0.7 umstellen
 
-Ein Skill-Update lässt lokale Projektregeln und frühere Gespräche unberührt.
-Prüfe bei älteren Wikis die lokale `wiki.md` und die Agentenanweisungen.
-Erlauben sie nur Entscheidungsquellen, beauftrage die Anpassung der
-betroffenen Dateien ausdrücklich. Ein Beispiel für ein Projekt mit
-`AGENTS.md` und `wiki.md` ist folgender Auftrag.
+Ab Skill 0.7.1 kannst du die Gesprächspflege in einem bestehenden Projekt
+einrichten. Dabei behält dein Wiki sein bisheriges Format OKF 0.2 oder 0.3.
+Eine neue Initialisierung ist unnötig. Das Installieren des Skills allein
+ändert keine Projekte.
 
-> Ergänze in `AGENTS.md` und `wiki.md` die automatische Pflege von
+Für eine **Vorschau** genügt die Bitte „Prüfe mit
+`$maintain-knowledge-wiki` die Migration auf Skill 0.7, ohne Dateien zu ändern.“
+
+Für die **Umstellung inklusive vorhandener Inhalte** kannst du in einem
+Projekt mit `AGENTS.md` und `wiki.md` diesen Auftrag verwenden.
+
+> Migriere dieses Projekt mit `$maintain-knowledge-wiki` auf Skill 0.7.
+> Ergänze in `wiki.md` und `AGENTS.md` die automatische Pflege von
 > Gesprächswissen einschließlich Ideen, Entwürfen und offenen Fragen unter
-> `sources/knowledge/` gemäß Skill 0.7.0. Behalte unsere übrigen Regeln bei.
-> Lege den Wissensindex an, falls er fehlt, und verlinke ihn im Wiki.
+> `sources/knowledge/`. Erhalte die übrigen Projektregeln und das OKF-Format.
+> Integriere das bestehende Wissen aus Wiki und Entscheidungen nach Themen.
+> Prüfe den Bestand auf spätere Korrekturen und nenne verbleibende Lücken.
 
-Eine erneute Initialisierung ist dafür nicht nötig. Du kannst die Übernahme
-ausgewählter älterer Gespräche oder bisheriger Entscheidungsquellen gesondert
-beauftragen. Prüfe dabei spätere Korrekturen und offene Punkte mit.
+Der Agent übernimmt die fachliche Zuordnung. Wenn du nur die künftige
+Gesprächspflege einrichten möchtest, lass die inhaltliche Übernahme weg.
+Ältere Chats kannst du bei Bedarf gesondert als Grundlage benennen. Der Agent
+übernimmt daraus das Wissen ohne Gesprächsprotokolle.
+
+### Technische Umstellung per Kommandozeile
+
+Die schreibfreie Vorschau zeigt die betroffenen Dateien und benötigten
+Optionen.
+
+```bash
+python3 -B <skill-verzeichnis>/scripts/migrate_knowledge.py <projektverzeichnis>
+```
+
+Bei unveränderten Vorlagen aus 0.5.0 oder 0.6.x kannst du die beiden
+Regeldateien gezielt für die Gesprächspflege aktualisieren.
+
+```bash
+python3 -B <skill-verzeichnis>/scripts/migrate_knowledge.py <projektverzeichnis> \
+  --apply --update-wiki-md --update-agents-md
+```
+
+- Verwende nur die für das Projekt erforderlichen Optionen. Ohne die
+  benötigten Freigaben bricht `--apply` vor der ersten Änderung ab.
+- Eigene Regeln bleiben erhalten. Prüfe beispielsweise eine angepasste
+  `AGENTS.md` auf widersprüchliche Schreibregeln und passe sie bei Bedarf
+  gezielt an. Bestätige die Kompatibilität danach mit `--reviewed AGENTS.md`.
+  Wiederhole die Option für jede weitere geprüfte Datei, etwa `CLAUDE.md`.
+- Das Skript ergänzt den Wissensindex und den Link im bestehenden Wiki,
+  vermerkt die Umstellung im Wiki-Log und registriert einen neu angelegten
+  leeren Index im Manifest. Vorhandene Themen, Entscheidungen und deren
+  Verarbeitungsstände bleiben erhalten. Ein erneuter Lauf ist möglich.
+- Prüfe anschließend den Diff und führe `lint_wiki.py <projektverzeichnis>/wiki`
+  aus. Die inhaltliche Übernahme übernimmt der Agent anhand des Auftrags oben.
 
 ## Sicherheitsmodell seit 0.5.0
 

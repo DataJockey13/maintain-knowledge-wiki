@@ -13,6 +13,7 @@ import os
 import re
 import stat
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -23,6 +24,8 @@ from okf import Document, RESERVED, classify_path, field, markdown_files, path_f
 SKILL = Path(__file__).resolve().parent.parent
 # Exact policy shipped with skill 0.5.0. Customized policies stay project-owned.
 LEGACY_POLICY_HASH = "45c4daf8b9ad6dff9b66b2c27d19e25228c1f9a86c97e8a1205cd66a384a859c"
+# Same stock OKF 0.2 rules after enabling the 0.7 knowledge workflow.
+LEGACY_KNOWLEDGE_HASH = "de1abd6acb1ea9675a7f9a816fecb94423b16d2c95a1e7088c7e790f06688f2a"
 DATE_HEADING = re.compile(r"## \d{4}-\d{2}-\d{2}")
 
 
@@ -33,9 +36,9 @@ class Change:
     after: bytes
 
 
-def add_log_entry(text: str, skill_version: str) -> str:
+def add_log_entry(text: str, skill_version: str, subject: str = "OKF 0.2 → 0.3") -> str:
     newline = "\r\n" if "\r\n" in text else "\n"
-    line = f"* **Migration**: OKF 0.2 → 0.3 (maintain-knowledge-wiki {skill_version})."
+    line = f"* **Migration**: {subject} (maintain-knowledge-wiki {skill_version})."
     if line in text.splitlines():
         return text
     heading = f"## {date.today().isoformat()}"
@@ -92,7 +95,10 @@ def build_plan(
     elif not policy.is_symlink() and policy.is_file():
         before = policy.read_bytes()
         template = (SKILL / "assets/boilerplate/wiki.md").read_bytes()
-        if hashlib.sha256(before).hexdigest() == LEGACY_POLICY_HASH:
+        digest = hashlib.sha256(before.replace(b"\r\n", b"\n")).hexdigest()
+        if digest in {LEGACY_POLICY_HASH, LEGACY_KNOWLEDGE_HASH}:
+            if b"\r\n" in before:
+                template = template.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
             changes.append(Change(policy, before, template))
             notes.append(
                 "wiki.md: update the original 0.2 policy to 0.3, including automatic "
@@ -143,6 +149,8 @@ def build_plan(
 def current_bytes(path: Path) -> bytes | None:
     if path.is_symlink():
         raise OSError(f"Refusing to overwrite symlink: {path}")
+    if path.exists() and not path.is_file():
+        raise OSError(f"Expected regular file: {path}")
     return path.read_bytes() if path.exists() else None
 
 
@@ -162,23 +170,38 @@ def replace_bytes(path: Path, content: bytes | None) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def apply_changes(bundle: Path, changes: list[Change]) -> None:
+def apply_changes(bundle: Path, changes: Iterable[Change]) -> None:
     lock = bundle / ".okf-migration.lock"
     try:
         lock.mkdir()
     except FileExistsError as error:
         raise OSError(f"Migration lock exists. Check for an active or interrupted migration: {lock}") from error
     applied = []
+    created_dirs = []
     try:
         for change in changes:
+            missing = []
+            for parent in change.path.parents:
+                if parent == bundle.parent:
+                    break
+                if parent.is_symlink():
+                    raise OSError(f"Refusing to write through symlink: {parent}")
+                if not parent.exists():
+                    missing.append(parent)
+            for directory in reversed(missing):
+                directory.mkdir()
+                created_dirs.append(directory)
             if current_bytes(change.path) != change.before:
                 raise OSError(f"Changed during migration: {change.path}")
             replace_bytes(change.path, change.after)
             applied.append(change)
-    except (OSError, KeyboardInterrupt):
+    except (Exception, KeyboardInterrupt, SystemExit):
         for change in reversed(applied):
             if current_bytes(change.path) == change.after:
                 replace_bytes(change.path, change.before)
+        for directory in reversed(created_dirs):
+            if not any(directory.iterdir()):
+                directory.rmdir()
         raise
     finally:
         lock.rmdir()

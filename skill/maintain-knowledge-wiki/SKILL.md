@@ -27,7 +27,8 @@ Workflow version: read `VERSION`.
    local variations.
 5. Preserve user changes. If an older policy restricts source writes to
    decisions, respect it, explain the gap and identify the specific local
-   rules that would need updating. Never silently upgrade project policies.
+   rules that would need updating. Offer the [0.7 preview](#upgrade-to-the-07-workflow).
+   Never silently upgrade project policies.
    Delete ordinary sources only during authorized cleanup after proving
    semantic redundancy.
 
@@ -66,7 +67,9 @@ to the instruction file.
   per conversation. If the version is absent, allow the legacy path fallback.
 - **Initialize**: Copy the boilerplate, inspect existing project conventions,
   then adapt paths or domain-specific types only when necessary.
-- **Migrate**: Follow [Migrate an existing wiki](#migrate-an-existing-wiki).
+- **Migrate**: For skill 0.7 or `sources/knowledge/`, follow
+  [Upgrade to the 0.7 workflow](#upgrade-to-the-07-workflow). Only an OKF
+  format upgrade uses [Migrate an existing wiki](#migrate-an-existing-wiki).
 - **Ingest**: Read the complete source, identify affected concepts, integrate
   claims and relationships, update provenance, indexes, log, and source
   manifest, then lint.
@@ -309,6 +312,45 @@ Use local `wiki.md` for project-specific conventions.
   events if `generated` is absent.
 - When a deprecated concept has `superseded_by`, follow it to find the current
   concept. The skill can read this field in both versions.
+
+## Upgrade to the 0.7 workflow
+
+For an existing OKF 0.2 or 0.3 project, preview from the installed skill:
+
+```bash
+python3 -B <skill-directory>/scripts/migrate_knowledge.py <project-root>
+```
+
+Keep the project’s OKF version. Never reinitialize an existing wiki or use
+`--force` to upgrade it. For a preview, report the plan and stop before edits.
+
+1. Compare the actual project instructions and `wiki.md` with the preview.
+   Apply only on explicit migration request. A policy edit requires the
+   exact filename and specific authorization for automatic topic-based
+   knowledge capture, including ideas and open questions. Reuse authorization
+   already given. For unchanged templates, pass the corresponding
+   `--update-wiki-md` and/or `--update-agents-md` flags shown by the preview.
+2. Read each customized policy. Preserve unrelated project rules, paths and
+   format conventions. Resolve conflicting restrictions at their original
+   location only if authorized. Use `--reviewed <relative-file>` for each
+   compatible custom policy. The script never edits a reviewed custom file.
+3. Rerun with the applicable flags and `--apply`. The script links the
+   detailed index, records the structural change and registers only a new
+   empty index. Check the actual diff and lint. For setup only, stop here.
+4. For a full content migration, inventory the requested versions and
+   topics in `sources/decisions/`, their log, wiki concepts, indexes and
+   existing knowledge. Read relevant files fully, even if processed.
+   Resolve corrections, distinguish adopted rules from old options and
+   extract examples, rationale, open questions and ideas into canonical
+   topics using the conversation workflow. Follow evidence to original
+   sources where needed. Include older chats only when specifically requested
+   and accessible. Never copy transcripts or manufacture missing details.
+5. Link topics to the existing decisions and wiki summaries. Preserve
+   original dates, provenance and logs. A historical decision is not a new
+   decision. Avoid duplicate entries. [Synchronize](#synchronize-managed-sources)
+   changed sources and verify coverage against the inventory. Report setup,
+   migrated topics, unreviewed materials and remaining gaps separately.
+   Neither a successful setup nor a processor version proves content coverage.
 
 ## Migrate an existing wiki
 
